@@ -678,7 +678,8 @@
       </p>
       <div class="welcome-btns">
         <button class="pill-btn primary-cta" id="btn-welcome-resume" style="display:none;">⚡ 一鍵開啟上次資料夾</button>
-        <button class="pill-btn primary-cta" id="btn-welcome-open">📂 選擇 AudioConsole 資料夾（支援自動存檔）</button>
+        <button class="pill-btn primary-cta" id="btn-welcome-open">📂 選擇 AudioConsole 資料夾（播自己的音樂）</button>
+        <button class="pill-btn" id="btn-welcome-demo">🎧 免資料夾先試玩（內建示範音效，立即體驗介面）</button>
         <button class="pill-btn" id="btn-welcome-fallback">📁 相容模式載入（若瀏覽器限制目錄權限）</button>
       </div>
       <div class="welcome-hint">支援 F1~F8 快捷鍵、ESC 緊急停止、右鍵編輯卡片、合輯淡出切歌與自動閃避。</div>
@@ -958,6 +959,7 @@
     loudnessEnabled: true,
     isAnalyzingLoudness: false,
     cancelLoudnessFlag: false,
+    demoMode: false,
     sfxBuffers: new Map(), // block.id -> AudioBuffer (pre-decoded zero-latency)
     cards: new Map(),   // block.id -> { card, bar, sub, pauseBtn, block, tone }
     orderedCards: []    // for F1~F8 shortcuts
@@ -1284,6 +1286,116 @@
       try { loadedCfg = JSON.parse(await cfgFile.text()); } catch (_) {}
     }
     onFolderLoaded(loadedCfg);
+  }
+
+  // --- Built-in Zero-File Demo Mode (Synthesized Web Audio WAV Blobs for Online Preview) ---
+  function buildDemoWavFile(name, type, durationSec, freqs) {
+    const sr = 22050;
+    const len = Math.floor(sr * durationSec);
+    const buf = new ArrayBuffer(44 + len * 2);
+    const view = new DataView(buf);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + len * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sr, true);
+    view.setUint32(28, sr * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, len * 2, true);
+
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      let sample = 0;
+      if (type === 'applause') {
+        const env = Math.min(1, t * 4) * Math.min(1, (durationSec - t) * 2.5);
+        sample = (Math.random() * 2 - 1) * 0.25 * env * (0.7 + 0.3 * Math.sin(t * 28));
+      } else if (type === 'sfx') {
+        const step = Math.floor((t / durationSec) * freqs.length);
+        const f = freqs[Math.min(freqs.length - 1, step)];
+        const env = Math.exp(-t * 2.2) * Math.min(1, t * 40);
+        sample = (Math.sin(2 * Math.PI * f * t) * 0.45 + Math.sin(4 * Math.PI * f * t) * 0.15) * env;
+      } else {
+        // Pleasant musical chord arpeggio loop for BGM demo
+        const beat = Math.floor(t * 2.5) % freqs.length;
+        const f = freqs[beat];
+        const beatT = (t * 2.5) % 1;
+        const env = Math.min(1, beatT * 20) * Math.exp(-beatT * 2.2);
+        const pad = Math.sin(2 * Math.PI * (freqs[0] / 2) * t) * 0.12;
+        sample = (Math.sin(2 * Math.PI * f * t) * 0.28 + Math.sin(2 * Math.PI * f * 1.5 * t) * 0.10) * env + pad;
+      }
+      const clamped = Math.max(-1, Math.min(1, sample));
+      view.setInt16(44 + i * 2, Math.floor(clamped * 32767), true);
+    }
+    return new File([buf], `${name}.wav`, { type: 'audio/wav', lastModified: 1700000000000 });
+  }
+
+  function startDemoMode() {
+    state.demoMode = true;
+    state.dirHandle = null;
+    state.canWrite = false;
+    state.folderName = '示範模式 (Demo)';
+    state.fileMap.clear();
+    state.dirMap.clear();
+
+    const demoSpecs = [
+      { id: 1, name: '思考倒數', path: 'sounds/single/SFX/思考倒數.wav', type: 'B', dir: false, kind: 'sfx', dur: 3.6, freqs: [440, 440, 440, 523, 587, 659] },
+      { id: 2, name: '答對了', path: 'sounds/single/SFX/答對了.wav', type: 'B', dir: false, kind: 'sfx', dur: 1.0, freqs: [523, 659, 784] },
+      { id: 3, name: '答錯了', path: 'sounds/single/SFX/答錯了.wav', type: 'B', dir: false, kind: 'sfx', dur: 1.0, freqs: [330, 262] },
+      { id: 4, name: '熱烈掌聲', path: 'sounds/single/SFX/熱烈掌聲.wav', type: 'B', dir: false, kind: 'applause', dur: 5.0, freqs: [] },
+      { id: 5, name: '氣勢進場曲', path: 'sounds/folder_list/上台音樂/氣勢進場曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [262, 330, 392, 523] },
+      { id: 6, name: '動感節奏 A', path: 'sounds/folder_list/上台音樂/動感節奏 A.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [294, 370, 440, 587] },
+      { id: 7, name: '輕快上台曲', path: 'sounds/folder_list/上台音樂/輕快上台曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [330, 392, 494, 659] },
+      { id: 8, name: '高潮剪輯版', path: 'sounds/folder_list/上台音樂/高潮剪輯版.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [349, 440, 523, 698] },
+      { id: 9, name: '邀請上台待機曲', path: 'sounds/folder_list/遊戲音樂/邀請上台待機曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [392, 494, 587, 784] },
+      { id: 10, name: '緊張選擇時刻', path: 'sounds/folder_list/遊戲音樂/緊張選擇時刻.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [220, 262, 330, 262] },
+      { id: 11, name: '趣味競賽進行曲', path: 'sounds/folder_list/遊戲音樂/趣味競賽進行曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [330, 440, 523, 659] },
+      { id: 12, name: '淘汰下台歡送曲', path: 'sounds/folder_list/遊戲音樂/淘汰下台歡送曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [392, 349, 330, 262] },
+      { id: 13, name: '年度大獎頒獎曲', path: 'sounds/folder_list/頒獎音樂/年度大獎頒獎曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [262, 330, 392, 523, 659] },
+      { id: 14, name: '頒獎進行曲 1', path: 'sounds/folder_list/頒獎音樂/頒獎進行曲 1.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [294, 370, 440, 587] },
+      { id: 15, name: '頒獎進行曲 2', path: 'sounds/folder_list/頒獎音樂/頒獎進行曲 2.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [349, 440, 523, 698] },
+      { id: 16, name: '尾牙開場音樂', path: 'sounds/single/Music/尾牙開場音樂.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [262, 392, 523, 659] },
+      { id: 17, name: '表演伴奏曲 A', path: 'sounds/single/Music/表演伴奏曲 A.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [247, 330, 392, 494] },
+      { id: 18, name: '表演伴奏曲 B', path: 'sounds/single/Music/表演伴奏曲 B.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [294, 349, 440, 587] }
+    ];
+
+    const blocks = [];
+    for (const s of demoSpecs) {
+      const f = buildDemoWavFile(s.name, s.kind, s.dur, s.freqs);
+      registerFile(s.path, { relPath: s.path, file: f });
+      blocks.push({
+        id: s.id, block_type: 'sound', name: s.name,
+        file_path: s.path.replace(/\//g, '\\'), type: s.type, is_directory: false, loop: s.type === 'A', volume: 1.0
+      });
+    }
+
+    // Add 3 Demo Folder Collections
+    const demoFolders = [
+      { id: 19, name: '入場、抽獎音樂清單', tracks: ['暖場輕音樂 01', '抽獎節奏 02', '歡樂派對 03'], freqs: [262, 330, 392, 523] },
+      { id: 20, name: '祝酒音樂', tracks: ['敬酒進行曲 01', '舉杯同歡 02'], freqs: [294, 370, 440, 587] },
+      { id: 21, name: '散場音樂', tracks: ['溫馨晚安曲 01', '明年再見 02'], freqs: [220, 277, 330, 440] }
+    ];
+    for (const df of demoFolders) {
+      df.tracks.forEach((tr, ti) => {
+        const p = `sounds/folder/${df.name}/${tr}.wav`;
+        const f = buildDemoWavFile(tr, 'bgm', 7.0, df.freqs.map(x => x * (1 + ti * 0.08)));
+        registerFile(p, { relPath: p, file: f });
+      });
+      blocks.push({
+        id: df.id, block_type: 'sound', name: df.name,
+        file_path: `sounds\\folder\\${df.name}`, type: 'A', is_directory: true, loop: true, volume: 1.0
+      });
+    }
+
+    finalizeIndex();
+    onFolderLoaded({ grid_rows: 32, grid_cols: 16, blocks, loudness_enabled: false });
+    setStatus('🎧 示範模式（內建示範音）— 正式播音請下載至本機載入音樂夾', false);
+    showToast('已進入示範模式！點擊任意卡片即可試聽互動與功能');
   }
 
   function onFolderLoaded(loadedCfg) {
@@ -2483,6 +2595,7 @@
   // --- Wire Up UI Events ---
   document.getElementById('btn-open-dir').addEventListener('click', openDirectory);
   document.getElementById('btn-welcome-open').addEventListener('click', openDirectory);
+  document.getElementById('btn-welcome-demo').addEventListener('click', startDemoMode);
   document.getElementById('btn-welcome-resume').addEventListener('click', resumeLastDirectory);
   document.getElementById('btn-welcome-fallback').addEventListener('click', () => document.getElementById('fallback-dir-input').click());
   document.getElementById('fallback-dir-input').addEventListener('change', e => handleFallbackFiles(e.target.files));
@@ -2686,7 +2799,11 @@
   });
 
   applyTheme();
-  initRememberedDirectory();
+  if (new URLSearchParams(window.location.search).get('demo') === '1') {
+    startDemoMode();
+  } else {
+    initRememberedDirectory();
+  }
 })();
 </script>
 </body>
