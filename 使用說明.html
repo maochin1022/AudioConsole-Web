@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AudioConsole 音控台 — 使用說明</title>
+<style>
+  :root {
+    --bg: #DFDCD5;
+    --surface: #EFECE6;
+    --card: #FAF9F6;
+    --border: #C8C3B8;
+    --text: #24272B;
+    --sub: #5B6068;
+    --accent: #506D7E;
+    --accent-soft: #D6E0E6;
+    --sfx: #B05E3E;
+    --bgm: #3E6B84;
+    --folder: #704F82;
+    --danger: #C84B4B;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141619;
+      --surface: #1E2126;
+      --card: #282C33;
+      --border: #383E4A;
+      --text: #ECEFF4;
+      --sub: #9AA3B0;
+      --accent: #7FA2B8;
+      --accent-soft: #273540;
+      --sfx: #D9825E;
+      --bgm: #72A8C9;
+      --folder: #B08CC7;
+      --danger: #E05A5A;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 28px 20px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI Variable", "Segoe UI", "Microsoft JhengHei UI", system-ui, sans-serif;
+    line-height: 1.65;
+  }
+
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 30px 34px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+
+  header h1 {
+    margin: 0 0 4px;
+    font-size: 24px;
+    letter-spacing: 0.3px;
+  }
+
+  header p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--sub);
+  }
+
+  .launch-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--accent);
+    color: #fff;
+    text-decoration: none;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 14px;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .launch-btn:hover { opacity: 0.9; }
+  .launch-btn:active { transform: scale(0.98); }
+
+  h2 {
+    font-size: 17px;
+    margin: 26px 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+
+  .card h3 {
+    margin: 0 0 8px;
+    font-size: 14.5px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .card p, .card li {
+    font-size: 13.5px;
+    color: var(--sub);
+    margin: 0;
+  }
+
+  .card ul, .card ol {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    font-size: 13.5px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  th {
+    background: var(--accent-soft);
+    color: var(--text);
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  kbd {
+    display: inline-block;
+    padding: 2px 8px;
+    font-family: Consolas, "Segoe UI", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+  }
+
+  code {
+    background: var(--accent-soft);
+    color: var(--text);
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-family: Consolas, monospace;
+    font-size: 12.5px;
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .tag.sfx { background: var(--sfx); }
+  .tag.bgm { background: var(--bgm); }
+  .tag.folder { background: var(--folder); }
+
+  .tip-box {
+    margin-top: 16px;
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  footer {
+    margin-top: 28px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--sub);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>🎛️ AudioConsole — Bento Studio（Web 免安裝版）</h1>
+        <p>純離線瀏覽器音控台｜免 .exe、免安裝 Python、適用於企業資安防護電腦</p>
+      </div>
+      <a class="launch-btn" href="./AudioConsole.html">▶ 開啟音控台</a>
+    </header>
+
+    <h2>🚀 快速開始</h2>
+    <div class="steps">
+      <div class="card">
+        <h3><span class="step-num">1</span> 攜帶整個資料夾</h3>
+        <p>將 <code>AudioConsole_Web</code> 整個資料夾複製到活動電腦任意位置（內含 <code>AudioConsole.html</code>、<code>config.json</code> 與 <code>sounds</code>）。</p>
+      </div>
+      <div class="card">
+        <h3><span class="step-num">2</span> 雙擊開啟主程式</h3>
+        <p>使用 <strong>Chrome</strong> 或 <strong>Edge</strong> 雙擊開啟 <code>AudioConsole.html</code>，完全不需網路即可離線執行。</p>
+      </div>
+      <div class="card">
+        <h3><span class="step-num">3</span> 指定資料夾（自動記憶）</h3>
+        <p>首次點擊「選擇 AudioConsole 資料夾」選取本資料夾。下次開啟會自動記憶位置，點「⚡ 一鍵開啟上次資料夾」即可秒開。</p>
+      </div>
+    </div>
+
+    <h2>⌨️ 現場常用快捷鍵</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 28%;">按鍵</th>
+          <th>功能說明</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><kbd>F1</kbd> ～ <kbd>F8</kbd></td>
+          <td>快速觸發畫面上前 8 張音訊卡片（亦可右鍵自訂任意快捷鍵）</td>
+        </tr>
+        <tr>
+          <td><kbd>ESC</kbd></td>
+          <td><strong>全部緊急停止</strong>（立即停止所有音樂與音效）</td>
+        </tr>
+        <tr>
+          <td><kbd>Space</kbd> 空白鍵</td>
+          <td>暫停 / 繼續目前播放中的背景音樂</td>
+        </tr>
+        <tr>
+          <td><kbd>↑</kbd> / <kbd>↓</kbd></td>
+          <td>即時微調 <strong>音樂推桿（BGM）音量 +5% / -5%</strong></td>
+        </tr>
+        <tr>
+          <td><kbd>→</kbd> / <kbd>←</kbd></td>
+          <td>即時微調 <strong>音效推桿（SFX）音量 +5% / -5%</strong></td>
+        </tr>
+        <tr>
+          <td><kbd>F11</kbd></td>
+          <td>切換全螢幕模式（隱藏瀏覽器網址列，獲得最大操作畫面）</td>
+        </tr>
+        <tr>
+          <td>卡片按 <strong>滑鼠右鍵</strong></td>
+          <td>開啟編輯視窗（修改顯示名稱、路徑、類型、快捷鍵、<strong>單卡音量 20%～150%</strong>、循環播放）</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>🎛️ 核心功能說明</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>⚡ 零延遲短音效 + 自動閃避</h3>
+        <ul>
+          <li><span class="tag sfx">互動音效</span> 載入後會自動預先解碼進記憶體，點擊瞬間出聲：短音效（&lt; 3 秒）連點立即重播；長音效（≥ 3 秒，如掌聲、倒數）再按一下會平滑淡出停止。</li>
+          <li>開啟右下角「<strong>自動閃避</strong>」（預設關閉）時，播短音效會以 0.2 秒平滑壓低背景音樂至 55%，音效播完再以 0.5 秒柔順恢復原音量。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>🎵 背景音樂與合輯播控</h3>
+        <ul>
+          <li><span class="tag bgm">背景音樂</span> 互斥播放，支援上方選擇 <strong>關閉 / 1 / 2 / 3 / 5 秒</strong> 自動淡入與淡出。</li>
+          <li><span class="tag folder">音樂合輯</span> 卡片右上角內建 <strong>上一首 / 暫停 / 淡出停止 / 下一首</strong> 膠囊按鈕，並可切換「單次 / 循環 / 隨機」。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>🎨 皮膚與版面自適應</h3>
+        <ul>
+          <li>內建 5 套莫蘭迪與現場高對比皮膚，支援一鍵切換淺色 / 深色模式。</li>
+          <li>依群組獨立分列、不混排，專為 <strong>1920×1080</strong> 滿版最佳化，並在 2K / 4K 高解析度螢幕自動等比例放大。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>⚖️ 來源音檔自動音量平衡</h3>
+        <ul>
+          <li>載入資料夾時會<strong>自動背景偵測</strong>：未分析過的音檔首次自動計算，之後若有新增、替換或修改音檔（比對檔案大小與修改時間）只會補算異動項目，並自動清除已刪檔案紀錄。</li>
+          <li>分析結果存入 <code>config.json</code>，無異動時 0 秒直接套用，不改原始檔案；輸出末端掛載<strong>防爆音限幅器</strong>，仍完整受下方推桿與方向鍵控制。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>📂 記憶資料夾防呆機制</h3>
+        <ul>
+          <li>自動透過瀏覽器本機記憶上次開啟的資料夾路徑，修改卡片設定可直接寫回 <code>config.json</code>。</li>
+          <li>若上次記憶的資料夾已被移動或刪除，系統會自動重置紀錄並跳出視窗讓你重新指定。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>📁 音檔資料夾放置規則</h2>
+    <div class="card">
+      <ul>
+        <li><code>sounds\single\SFX\</code> — 短音效（<span class="tag sfx">互動音效</span>，支援預載零延遲與自動閃避）</li>
+        <li><code>sounds\folder_list\&lt;群組名稱&gt;\</code> — 依活動橋段分群的單曲（例如：上台音樂、遊戲音樂、頒獎音樂）</li>
+        <li><code>sounds\single\Music\</code> — 一般單曲背景音樂（<span class="tag bgm">背景音樂</span>）</li>
+        <li><code>sounds\folder\&lt;合輯名稱&gt;\</code> — 多首曲目合輯資料夾（<span class="tag folder">音樂合輯</span>，例如：入場抽獎、散場、祝酒）</li>
+      </ul>
+    </div>
+
+    <div class="tip-box">
+      <strong>💡 活動現場彩排建議：</strong><br>
+      1. 開場前務必點上方 <strong>「🔍 檢查音檔」</strong> 確認無缺檔，並執行一次 <strong>「⚖️ 音量平衡」</strong> 讓全部曲目音量一致。<br>
+      2. 建議將音控台單獨開在一個瀏覽器視窗並按 <kbd>F11</kbd> 全螢幕，避免分頁誤關或休眠。<br>
+      3. 若公司電腦瀏覽器限制目錄寫入權限，改用「📁 相容模式載入」同樣可完整播放，編輯設定後按「💾 匯出設定」覆蓋 <code>config.json</code> 即可。
+    </div>
+
+    <footer>
+      <span>AudioConsole — Bento Studio (Web)</span>
+      <span>支援格式：MP3 / WAV / OGG / M4A / MP4 / AAC</span>
+    </footer>
+  </div>
+</body>
+</html>

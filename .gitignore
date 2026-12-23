@@ -1,0 +1,9 @@
+# Exclude local audio files (copyright & size) and personal layout config
+sounds/
+config.json
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.bak

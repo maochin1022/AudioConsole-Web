@@ -1,0 +1,2693 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AudioConsole — Bento Studio (Web)</title>
+<style>
+  :root {
+    --app-bg: #DFDCD5;
+    --surface-bg: #EFECE6;
+    --surface-border: #C8C3B8;
+    --control-bg: #FAF9F6;
+    --control-hover-bg: #E5E1D8;
+    --control-border: #BFB9AC;
+    --text-primary: #24272B;
+    --text-secondary: #5B6068;
+    --accent: #506D7E;
+    --accent-soft: #D6E0E6;
+    --track-bg: #CFCAC0;
+    --danger-bg: #C84B4B;
+    --danger-hover-bg: #B03D3D;
+  }
+
+  * { box-sizing: border-box; user-select: none; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--app-bg);
+    color: var(--text-primary);
+    font-family: "Segoe UI Variable", "Segoe UI", "Microsoft JhengHei UI", system-ui, sans-serif;
+    overflow: hidden;
+    display: flex;
+  }
+
+  /* Main Container — Baseline 1920x1080 minus toolbar (~1920x952), scales smoothly on 2K/4K */
+  #main-surface {
+    flex: 1;
+    margin: clamp(8px, 1.05vh, 18px) clamp(12px, 0.8vw, 24px);
+    background: var(--surface-bg);
+    border: 1px solid var(--surface-border);
+    border-radius: clamp(16px, 1.9vh, 24px);
+    padding: clamp(10px, 1.25vh, 20px) clamp(14px, 1vw, 26px);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+  }
+
+  /* Unified Top Control Bar */
+  #topbar {
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 0.55vw, 14px);
+    margin-bottom: clamp(8px, 1.05vh, 16px);
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--control-bg);
+    border: 1px solid var(--control-border);
+    border-radius: 999px;
+    padding: 0 clamp(12px, 0.8vw, 18px);
+    height: clamp(32px, 3.6vh, 44px);
+    font-size: clamp(12px, 1.35vh, 16px);
+    font-weight: 600;
+    color: var(--text-primary);
+    max-width: clamp(280px, 22vw, 480px);
+  }
+  .status-dot {
+    width: clamp(8px, 0.95vh, 11px);
+    height: clamp(8px, 0.95vh, 11px);
+    border-radius: 50%;
+    background: var(--text-secondary);
+    flex-shrink: 0;
+  }
+  #status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pill-btn, .pill-select {
+    background: var(--control-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--control-border);
+    border-radius: 999px;
+    padding: 0 clamp(11px, 0.75vw, 18px);
+    height: clamp(32px, 3.6vh, 44px);
+    font-size: clamp(12px, 1.35vh, 16px);
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.12s, border-color 0.12s, opacity 0.1s;
+    outline: none;
+    white-space: nowrap;
+  }
+  .pill-btn:hover, .pill-select:hover {
+    background: var(--control-hover-bg);
+    border-color: var(--accent);
+  }
+  .pill-btn:active { opacity: 0.82; }
+
+  .pill-btn.checked {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .pill-btn.danger {
+    background: var(--danger-bg);
+    border-color: transparent;
+    color: #ffffff;
+    font-weight: 700;
+    padding: 0 14px;
+  }
+  .pill-btn.danger:hover {
+    background: var(--danger-hover-bg);
+    border-color: transparent;
+  }
+
+  .pill-select option {
+    background: var(--control-bg);
+    color: var(--text-primary);
+  }
+
+  .spacer { flex: 1; min-width: 8px; }
+
+  /* Bento Grid Matrix — 1080p baseline, scales smoothly up to 2K/4K */
+  #bento-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(6px, 0.85vh, 14px);
+    min-height: 0;
+    overflow: hidden;
+    padding: 2px 0;
+  }
+
+  .group-section {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(3px, 0.45vh, 8px);
+    min-height: 0;
+  }
+
+  .group-header {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 4px;
+    font-size: clamp(11.5px, 1.25vh, 16px);
+    font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 0.4px;
+    flex-shrink: 0;
+    line-height: 1.25;
+  }
+  .group-header::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--surface-border);
+    opacity: 0.75;
+  }
+  .group-count {
+    font-size: clamp(10.5px, 1.15vh, 14px);
+    font-weight: 600;
+    opacity: 0.8;
+  }
+
+  .group-grid {
+    flex: 1;
+    display: grid;
+    gap: clamp(6px, 0.85vh, 14px);
+    min-height: 0;
+  }
+
+  .bento-card {
+    border-radius: clamp(12px, 1.35vh, 18px);
+    border: 1.5px solid var(--card-border);
+    background: var(--card-bg);
+    padding: clamp(8px, 0.95vh, 16px) clamp(12px, 0.8vw, 22px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    cursor: pointer;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    transition: border-color 0.14s, border-width 0.14s, transform 0.08s, box-shadow 0.14s;
+  }
+  .bento-card:hover { filter: brightness(1.03); }
+  .bento-card:active { transform: scale(0.992); }
+  .bento-card.active {
+    border-width: 2.2px;
+    border-color: var(--card-accent);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  }
+  .bento-card.missing {
+    opacity: 0.6;
+    border-style: dashed;
+  }
+
+  .card-main-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+  }
+  .card-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: clamp(7px, 0.5vw, 11px);
+    min-width: 0;
+    flex: 1;
+  }
+  .cat-dot {
+    width: clamp(8px, 0.95vh, 12px);
+    height: clamp(8px, 0.95vh, 12px);
+    border-radius: 50%;
+    background: var(--card-accent);
+    flex-shrink: 0;
+  }
+  .card-title {
+    font-size: clamp(14px, 1.58vh, 22px);
+    font-weight: 700;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.25;
+  }
+  .bento-card.folder-card .card-title {
+    font-size: clamp(15px, 1.7vh, 24px);
+  }
+
+  .mode-btn {
+    border: none;
+    border-radius: 999px;
+    padding: 0 clamp(8px, 0.55vw, 13px);
+    height: clamp(22px, 2.4vh, 30px);
+    font-size: clamp(11px, 1.2vh, 15px);
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity 0.12s;
+  }
+  .mode-btn:hover { opacity: 0.85; }
+
+  .card-right-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .hotkey-badge {
+    background: var(--control-bg);
+    border: 1px solid var(--control-border);
+    border-radius: 8px;
+    padding: 2px clamp(7px, 0.45vw, 11px);
+    font-size: clamp(10.5px, 1.15vh, 14px);
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+
+  /* Folder Transport Capsule */
+  .transport-capsule {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    border-radius: 999px;
+    padding: 3px 6px;
+    border: 1px solid var(--card-border);
+    background: var(--capsule-bg);
+  }
+  .transport-btn {
+    width: clamp(26px, 2.9vh, 38px);
+    height: clamp(23px, 2.5vh, 34px);
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--card-accent);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: background 0.12s;
+  }
+  .transport-btn:hover { background: var(--accent-soft); }
+  .transport-btn:active { opacity: 0.7; }
+  .transport-btn svg { width: clamp(11px, 1.25vh, 16px); height: clamp(11px, 1.25vh, 16px); fill: currentColor; }
+
+  .card-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(3px, 0.45vh, 7px);
+    flex-shrink: 0;
+    margin-top: clamp(3px, 0.45vh, 7px);
+  }
+  .card-sub {
+    font-size: clamp(11px, 1.25vh, 16px);
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+  .card-sub.playing-sub {
+    color: var(--card-accent);
+    font-weight: 600;
+  }
+  .progress-track {
+    height: clamp(3.5px, 0.42vh, 6px);
+    width: 100%;
+    background: var(--track-bg);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--card-accent);
+    transition: width 0.08s linear;
+  }
+
+  /* Dense fallback ONLY for smaller screens (< 780px viewport height) */
+  #bento-panel.dense { gap: 5px; }
+  #bento-panel.dense .group-section { gap: 2px; }
+  #bento-panel.dense .group-header { font-size: 10.5px; }
+  #bento-panel.dense .group-grid { gap: 5px; }
+  #bento-panel.dense .bento-card { border-radius: 10px; padding: 4px 10px; }
+  #bento-panel.dense .card-title { font-size: 13px; }
+  #bento-panel.dense .bento-card.folder-card .card-title { font-size: 13.5px; }
+  #bento-panel.dense .transport-btn { width: 22px; height: 20px; }
+  #bento-panel.dense .transport-btn svg { width: 10px; height: 10px; }
+  #bento-panel.dense .card-sub { font-size: 10.5px; }
+
+  .resize-grip {
+    display: none;
+    position: absolute;
+    right: 6px;
+    bottom: 4px;
+    font-size: 10px;
+    color: var(--text-secondary);
+    cursor: nwse-resize;
+    line-height: 1;
+  }
+  #bento-panel.unlocked .resize-grip { display: block; }
+  #bento-panel.unlocked .bento-card { outline: 1px dashed var(--control-border); }
+
+  /* Bottom Faders & Auto-Ducking */
+  #bottom-bar {
+    border-top: 1px solid var(--surface-border);
+    padding-top: clamp(10px, 1.25vh, 18px);
+    margin-top: clamp(8px, 1.05vh, 16px);
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr auto;
+    gap: clamp(16px, 1.3vw, 28px);
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .fader-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .fader-label {
+    font-size: clamp(11px, 1.2vh, 14px);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .fader-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .fader-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+    cursor: pointer;
+    height: 6px;
+  }
+  .fader-val {
+    font-size: clamp(12px, 1.3vh, 16px);
+    font-weight: 700;
+    width: 42px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+  }
+
+  .duck-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: clamp(12px, 1.3vh, 16px);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  /* Custom Toggle Switch */
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+    cursor: pointer;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--track-bg);
+    border-radius: 12px;
+    transition: background 0.18s;
+  }
+  .switch-slider::before {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    left: 3px;
+    top: 3px;
+    border-radius: 50%;
+    background: #ffffff;
+    transition: transform 0.18s;
+  }
+  .switch input:checked + .switch-slider { background: var(--accent); }
+  .switch input:checked + .switch-slider::before { transform: translateX(20px); }
+
+  /* Welcome Overlay */
+  #welcome-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(18, 20, 24, 0.86);
+    backdrop-filter: blur(6px);
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 40;
+    padding: 20px;
+  }
+  #welcome-overlay.hidden { display: none; }
+  .welcome-box {
+    background: var(--surface-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--surface-border);
+    border-radius: 18px;
+    padding: 28px 32px;
+    max-width: 480px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  }
+  .welcome-box h1 { margin: 0 0 8px; font-size: 20px; }
+  .welcome-box p { margin: 0 0 18px; font-size: 13px; color: var(--text-secondary); line-height: 1.65; }
+  .welcome-btns { display: flex; flex-direction: column; gap: 10px; }
+  .welcome-btns .pill-btn { justify-content: center; height: 40px; font-size: 13px; }
+  .welcome-btns .pill-btn.primary-cta {
+    background: var(--accent);
+    color: #fff;
+    border-color: transparent;
+  }
+  .welcome-btns .pill-btn.primary-cta:hover { opacity: 0.92; background: var(--accent); }
+  .welcome-hint { margin-top: 14px; font-size: 11px; color: var(--text-secondary); }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: var(--surface-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--surface-border);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 440px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 18px 44px rgba(0,0,0,0.45);
+  }
+  .modal-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--surface-border);
+    font-weight: 700;
+    font-size: 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-body {
+    padding: 16px 18px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 13px;
+  }
+  .modal-foot {
+    padding: 12px 18px;
+    border-top: 1px solid var(--surface-border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field-row { display: flex; gap: 10px; }
+  .field-row .field { flex: 1; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .field input[type="text"], .field select {
+    background: var(--control-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--control-border);
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 13px;
+    font-family: inherit;
+    user-select: text;
+  }
+  .check-list {
+    max-height: 300px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .check-item {
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: var(--control-bg);
+    border: 1px solid var(--control-border);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .check-item.ok { border-left: 4px solid #22C55E; }
+  .check-item.err { border-left: 4px solid #C84B4B; }
+
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--text-primary);
+    color: var(--surface-bg);
+    padding: 9px 15px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 200;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="main-surface">
+  <!-- Unified Top Control Bar -->
+  <div id="topbar">
+    <button class="pill-btn" id="btn-open-dir" title="載入包含 config.json 與 sounds 的資料夾">📂 載入資料夾</button>
+
+    <div class="status-pill">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-text">待機就緒</span>
+    </div>
+
+    <select class="pill-select" id="category-filter" title="分類篩選">
+      <option value="0">全部音軌</option>
+      <option value="1">互動音效</option>
+      <option value="2">背景音樂</option>
+    </select>
+
+    <button class="pill-btn" id="btn-check-audio" title="彩排前檢查全部音檔">🔍 檢查音檔</button>
+    <button class="pill-btn" id="btn-loudness" title="預先偵測所有來源音檔響度並自動平衡音量">⚖️ 音量平衡</button>
+
+    <div class="spacer"></div>
+
+    <select class="pill-select" id="skin-selector" title="切換皮膚">
+      <option value="0">🎨 莫蘭迪灰</option>
+      <option value="1">🌊 莫蘭迪霧藍</option>
+      <option value="2">🌿 莫蘭迪鼠尾草</option>
+      <option value="3">🍂 莫蘭迪暖陶</option>
+      <option value="4">⚡ 現場高對比</option>
+    </select>
+
+    <button class="pill-btn" id="btn-theme-toggle" title="切換深淺模式">🌙 深色</button>
+    <button class="pill-btn checked" id="btn-lock-toggle" title="鎖定或解鎖卡片排版（解鎖後可 Ctrl+拖曳 / 右下角縮放）">🔒 鎖定</button>
+
+    <select class="pill-select" id="fade-selector" title="預設淡入 / 淡出秒數">
+      <option value="0">淡變：關閉</option>
+      <option value="1000">淡變：1 秒</option>
+      <option value="2000" selected>淡變：2 秒</option>
+      <option value="3000">淡變：3 秒</option>
+      <option value="5000">淡變：5 秒</option>
+    </select>
+
+    <button class="pill-btn" id="btn-fullscreen" title="全螢幕 (F11)">⛶</button>
+    <button class="pill-btn danger" id="btn-stop-all">■ 全部停止 (ESC)</button>
+  </div>
+
+  <!-- Bento Grid Matrix -->
+  <div id="bento-panel"></div>
+
+  <!-- Bottom Faders & Auto-Ducking -->
+  <div id="bottom-bar">
+    <div class="fader-col">
+      <div class="fader-label">麥克風推桿</div>
+      <div class="fader-row">
+        <input type="range" id="mic-slider" min="0" max="100" value="85">
+        <span class="fader-val" id="mic-val">85%</span>
+      </div>
+    </div>
+
+    <div class="fader-col">
+      <div class="fader-label">音效推桿</div>
+      <div class="fader-row">
+        <input type="range" id="sfx-slider" min="0" max="100" value="85">
+        <span class="fader-val" id="sfx-val">85%</span>
+      </div>
+    </div>
+
+    <div class="fader-col">
+      <div class="fader-label">音樂推桿</div>
+      <div class="fader-row">
+        <input type="range" id="bgm-slider" min="0" max="100" value="65">
+        <span class="fader-val" id="bgm-val">65%</span>
+      </div>
+    </div>
+
+    <div class="duck-wrap" title="開啟後播放短音效時會平滑壓低背景音樂至 55%，播完柔順恢復">
+      <span>自動閃避</span>
+      <label class="switch">
+        <input type="checkbox" id="ducking-toggle">
+        <span class="switch-slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Welcome Overlay -->
+  <div id="welcome-overlay">
+    <div class="welcome-box">
+      <h1>🎛️ AudioConsole — Bento Studio</h1>
+      <p>
+        1:1 網頁版（免安裝、免 .exe、完全離線）。<br>
+        請選擇你的 <strong>AudioConsole</strong>（或 <strong>Portable</strong>）資料夾，即可載入 <code>config.json</code> 與全部 <code>sounds</code> 音檔。
+      </p>
+      <div class="welcome-btns">
+        <button class="pill-btn primary-cta" id="btn-welcome-resume" style="display:none;">⚡ 一鍵開啟上次資料夾</button>
+        <button class="pill-btn primary-cta" id="btn-welcome-open">📂 選擇 AudioConsole 資料夾（支援自動存檔）</button>
+        <button class="pill-btn" id="btn-welcome-fallback">📁 相容模式載入（若瀏覽器限制目錄權限）</button>
+      </div>
+      <div class="welcome-hint">支援 F1~F8 快捷鍵、ESC 緊急停止、右鍵編輯卡片、合輯淡出切歌與自動閃避。</div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fallback-dir-input" webkitdirectory directory multiple style="display:none;">
+
+<!-- Edit Card Modal (Right-click on any card) -->
+<div class="modal-backdrop" id="modal-edit">
+  <div class="modal-card">
+    <div class="modal-head">
+      <span id="edit-modal-title">編輯卡片</span>
+      <button class="pill-btn" onclick="closeModal('modal-edit')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>顯示名稱</label>
+        <input type="text" id="ed-name">
+      </div>
+      <div class="field">
+        <label>音檔 / 資料夾路徑</label>
+        <input type="text" id="ed-path" list="media-path-list">
+        <datalist id="media-path-list"></datalist>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>類型</label>
+          <select id="ed-type">
+            <option value="A">背景音樂 (A)</option>
+            <option value="B">互動音效 (B)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>快捷鍵 (如 F1, Q)</label>
+          <input type="text" id="ed-key">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>單卡音量微調：<span id="ed-vol-val">100%</span></label>
+          <input type="range" id="ed-vol" min="20" max="150" step="5" value="100">
+        </div>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px;">
+        <input type="checkbox" id="ed-loop"> 循環播放 (Loop)
+      </label>
+    </div>
+    <div class="modal-foot">
+      <button class="pill-btn" id="btn-export-cfg" style="margin-right:auto;" title="下載目前 config.json">💾 匯出設定</button>
+      <button class="pill-btn" onclick="closeModal('modal-edit')">取消</button>
+      <button class="pill-btn" id="btn-save-edit" style="background:var(--accent); color:#fff; border-color:transparent;">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Audio Health Check Modal -->
+<div class="modal-backdrop" id="modal-check">
+  <div class="modal-card" style="max-width:540px;">
+    <div class="modal-head">
+      <span>🔍 音檔健康檢查</span>
+      <button class="pill-btn" onclick="closeModal('modal-check')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="check-summary" style="font-weight:700;"></div>
+      <div class="check-list" id="check-list"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="pill-btn" onclick="closeModal('modal-check')">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- Loudness Normalization Modal -->
+<div class="modal-backdrop" id="modal-loudness">
+  <div class="modal-card" style="max-width:560px;">
+    <div class="modal-head">
+      <span>⚖️ 來源音檔音量平衡（預先響度偵測）</span>
+      <button class="pill-btn" onclick="closeModal('modal-loudness')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+        <div>
+          <div style="font-weight:700;">啟用自動音量平衡 + 防爆音限幅</div>
+          <div style="font-size:12px; color:var(--text-secondary);">平衡後仍完整受下方 BGM / SFX 推桿與方向鍵控制</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="loudness-enable-toggle" checked>
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+
+      <div id="loudness-status" style="font-size:12.5px; font-weight:600; color:var(--accent);"></div>
+
+      <div id="loudness-prog-wrap" style="display:none;">
+        <div class="progress-track" style="height:8px;">
+          <div class="progress-bar" id="loudness-prog-bar" style="width:0%; background:var(--accent);"></div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="pill-btn" id="btn-analyze-new" style="background:var(--accent); color:#fff; border-color:transparent;">⚡ 僅分析新音檔</button>
+        <button class="pill-btn" id="btn-analyze-all">🔄 全部重新分析</button>
+        <button class="pill-btn danger" id="btn-analyze-stop" style="display:none;">⏹ 停止分析</button>
+      </div>
+
+      <div class="check-list" id="loudness-list" style="max-height:240px;"></div>
+    </div>
+    <div class="modal-footer modal-foot">
+      <button class="pill-btn" onclick="closeModal('modal-loudness')">關閉</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const AUDIO_EXTS = new Set(['.mp3', '.wav', '.ogg', '.mp4', '.m4a', '.aac', '.flac', '.webm']);
+
+  // Exact 5 Skins × Light/Dark from MainWindow.xaml.cs GetSkinTokens()
+  const SKINS = {
+    '0-0': {
+      appBg:'#DFDCD5', surfaceBg:'#EFECE6', surfaceBorder:'#C8C3B8',
+      controlBg:'#FAF9F6', controlHoverBg:'#E5E1D8', controlBorder:'#BFB9AC',
+      textPrimary:'#24272B', textSecondary:'#5B6068',
+      accent:'#506D7E', accentSoft:'#D6E0E6', trackBg:'#CFCAC0',
+      sfx:{ bg:'#E9D7CE', border:'#C69A86', accent:'#B05E3E' },
+      bgm:{ bg:'#D4DFE5', border:'#8FAAB9', accent:'#3E6B84' },
+      folder:{ bg:'#DFD7E3', border:'#AE9BB8', accent:'#704F82' }
+    },
+    '0-1': {
+      appBg:'#141619', surfaceBg:'#1E2126', surfaceBorder:'#313640',
+      controlBg:'#282C33', controlHoverBg:'#343944', controlBorder:'#404652',
+      textPrimary:'#ECEFF4', textSecondary:'#9AA3B0',
+      accent:'#7FA2B8', accentSoft:'#273540', trackBg:'#323742',
+      sfx:{ bg:'#2E2624', border:'#7D5346', accent:'#D9825E' },
+      bgm:{ bg:'#222A31', border:'#4D6D82', accent:'#72A8C9' },
+      folder:{ bg:'#2A2530', border:'#6B557D', accent:'#B08CC7' }
+    },
+    '1-0': {
+      appBg:'#D6DEE4', surfaceBg:'#E9EFF3', surfaceBorder:'#B9C7D2',
+      controlBg:'#F7FAFC', controlHoverBg:'#DCE5EC', controlBorder:'#AEBECB',
+      textPrimary:'#1E2933', textSecondary:'#526475',
+      accent:'#3F6680', accentSoft:'#CFE0EC', trackBg:'#C2D0DB',
+      sfx:{ bg:'#E5D9D5', border:'#BD9A8E', accent:'#A86048' },
+      bgm:{ bg:'#CFE0EB', border:'#84A7BF', accent:'#2E6285' },
+      folder:{ bg:'#D8D9E8', border:'#9A9DC0', accent:'#585D96' }
+    },
+    '1-1': {
+      appBg:'#11161C', surfaceBg:'#1A222B', surfaceBorder:'#2C3947',
+      controlBg:'#232E3A', controlHoverBg:'#2E3C4B', controlBorder:'#3C4E61',
+      textPrimary:'#EBF1F6', textSecondary:'#8FA4B8',
+      accent:'#6BA0C4', accentSoft:'#1F3445', trackBg:'#2C3947',
+      sfx:{ bg:'#2C2424', border:'#7A524C', accent:'#D48072' },
+      bgm:{ bg:'#1D2A36', border:'#466E8C', accent:'#6EB0DE' },
+      folder:{ bg:'#242636', border:'#595E8A', accent:'#959CD4' }
+    },
+    '2-0': {
+      appBg:'#D8DFD9', surfaceBg:'#EBEEEB', surfaceBorder:'#BAC5BC',
+      controlBg:'#F7FAF8', controlHoverBg:'#DEE6DF', controlBorder:'#B0BEB2',
+      textPrimary:'#212A23', textSecondary:'#546357',
+      accent:'#4A7359', accentSoft:'#D2E2D7', trackBg:'#C4CFC6',
+      sfx:{ bg:'#E7DACC', border:'#C29E7E', accent:'#A86E3E' },
+      bgm:{ bg:'#D2E2D8', border:'#89AC97', accent:'#3B7052' },
+      folder:{ bg:'#DDDCE3', border:'#A4A0B8', accent:'#68618A' }
+    },
+    '2-1': {
+      appBg:'#121814', surfaceBg:'#1B241E', surfaceBorder:'#2D3B32',
+      controlBg:'#243028', controlHoverBg:'#2F3E34', controlBorder:'#3E5245',
+      textPrimary:'#EDF2EE', textSecondary:'#93A698',
+      accent:'#6EA682', accentSoft:'#203628', trackBg:'#2E3D33',
+      sfx:{ bg:'#2C261F', border:'#7A6244', accent:'#CFA16B' },
+      bgm:{ bg:'#1D2C23', border:'#447356', accent:'#6FC28E' },
+      folder:{ bg:'#25242E', border:'#5F5B78', accent:'#9D97BF' }
+    },
+    '3-0': {
+      appBg:'#E3D9D2', surfaceBg:'#F2ECE7', surfaceBorder:'#CFC0B6',
+      controlBg:'#FBF8F5', controlHoverBg:'#EAE0D9', controlBorder:'#C5B3A7',
+      textPrimary:'#2E241F', textSecondary:'#6B5A52',
+      accent:'#A85E42', accentSoft:'#EEDAD1', trackBg:'#D8C9BF',
+      sfx:{ bg:'#EDD4C8', border:'#C88A70', accent:'#B5512D' },
+      bgm:{ bg:'#DDDAD6', border:'#A49B94', accent:'#665E58' },
+      folder:{ bg:'#E5D5DA', border:'#B9919E', accent:'#8A4F63' }
+    },
+    '3-1': {
+      appBg:'#1A1412', surfaceBg:'#251D1A', surfaceBorder:'#3D302B',
+      controlBg:'#302622', controlHoverBg:'#3E312C', controlBorder:'#52413B',
+      textPrimary:'#F5EEEB', textSecondary:'#B09D94',
+      accent:'#D98362', accentSoft:'#3D261E', trackBg:'#3D302B',
+      sfx:{ bg:'#33221D', border:'#8F513E', accent:'#E37B59' },
+      bgm:{ bg:'#292524', border:'#635A56', accent:'#A89B95' },
+      folder:{ bg:'#302127', border:'#7D4E5E', accent:'#CC839B' }
+    },
+    '4-0': {
+      appBg:'#E2E8F0', surfaceBg:'#F8FAFC', surfaceBorder:'#CBD5E1',
+      controlBg:'#FFFFFF', controlHoverBg:'#F1F5F9', controlBorder:'#CBD5E1',
+      textPrimary:'#0F172A', textSecondary:'#475569',
+      accent:'#0284C7', accentSoft:'#E0F2FE', trackBg:'#CBD5E1',
+      sfx:{ bg:'#FFEDD5', border:'#FB923C', accent:'#EA580C' },
+      bgm:{ bg:'#E0F2FE', border:'#38BDF8', accent:'#0284C7' },
+      folder:{ bg:'#F3E8FF', border:'#C084FC', accent:'#9333EA' }
+    },
+    '4-1': {
+      appBg:'#090D16', surfaceBg:'#111827', surfaceBorder:'#1F2937',
+      controlBg:'#1F2937', controlHoverBg:'#2A3648', controlBorder:'#374151',
+      textPrimary:'#F8FAFC', textSecondary:'#94A3B8',
+      accent:'#38BDF8', accentSoft:'#163044', trackBg:'#283548',
+      sfx:{ bg:'#2B1A12', border:'#C2410C', accent:'#FB923C' },
+      bgm:{ bg:'#102333', border:'#0369A1', accent:'#38BDF8' },
+      folder:{ bg:'#231433', border:'#7E22CE', accent:'#C084FC' }
+    }
+  };
+
+  const ICON_PREV  = '<svg viewBox="0 0 10 10"><path d="M0,1 L2,1 L2,9 L0,9 Z M10,1 L3,5 L10,9 Z"/></svg>';
+  const ICON_NEXT  = '<svg viewBox="0 0 10 10"><path d="M0,1 L7,5 L0,9 Z M8,1 L10,1 L10,9 L8,9 Z"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 10 10"><path d="M1,1 L3.8,1 L3.8,9 L1,9 Z M6.2,1 L9,1 L9,9 L6.2,9 Z"/></svg>';
+  const ICON_PLAY  = '<svg viewBox="0 0 10 10"><path d="M2,1 L9,5 L2,9 Z"/></svg>';
+  const ICON_STOP  = '<svg viewBox="0 0 10 10"><path d="M1.5,1.5 L8.5,1.5 L8.5,8.5 L1.5,8.5 Z"/></svg>';
+
+  const state = {
+    dirHandle: null,
+    canWrite: false,
+    folderName: '',
+    fileMap: new Map(),
+    dirMap: new Map(),
+    config: { grid_rows: 32, grid_cols: 16, blocks: [] },
+    isDark: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches,
+    skinIndex: 0,
+    filterIndex: 0,
+    isLocked: true,
+    micVolume: 0.85,
+    sfxVolume: 0.85,
+    bgmVolume: 0.65,
+    autoDucking: false,
+    fadeDurationMs: 2000,
+    editingBlock: null,
+
+    // Playback state
+    music: {
+      audio: null,
+      url: null,
+      mediaSource: null,
+      gainNode: null,
+      blockId: null,
+      baseVol: 1.0,
+      normGain: 1.0,
+      trackName: '',
+      isPaused: false,
+      folderBlock: null,
+      folderFiles: [],
+      folderIndex: -1,
+      fadeToken: 0,
+      duckRaf: null
+    },
+    sfx: {
+      audio: null,
+      url: null,
+      source: null,
+      gainNode: null,
+      startTime: 0,
+      duration: 0,
+      playing: false,
+      fadingOut: false,
+      fadeTimer: null,
+      fadeToken: 0,
+      blockId: null,
+      baseVol: 1.0,
+      normGain: 1.0,
+      trackName: ''
+    },
+    audioCtx: null,
+    masterLimiter: null,
+    loudnessEnabled: true,
+    isAnalyzingLoudness: false,
+    cancelLoudnessFlag: false,
+    sfxBuffers: new Map(), // block.id -> AudioBuffer (pre-decoded zero-latency)
+    cards: new Map(),   // block.id -> { card, bar, sub, pauseBtn, block, tone }
+    orderedCards: []    // for F1~F8 shortcuts
+  };
+
+  // --- Helpers ---
+  function normPath(p) {
+    return (p || '').replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
+  }
+  function getExt(p) {
+    const i = p.lastIndexOf('.');
+    return i >= 0 ? p.slice(i).toLowerCase() : '';
+  }
+  function baseNameNoExt(p) {
+    const last = (p || '').replace(/\\/g, '/').split('/').pop() || '';
+    const i = last.lastIndexOf('.');
+    return i > 0 ? last.slice(0, i) : last;
+  }
+  function hexToRgba(hex, alpha) {
+    const h = hex.replace('#', '');
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+  }
+  function getPlayMode(block) {
+    if (block.play_mode) return block.play_mode;
+    if (block.playback_mode === 'random') return 'shuffle';
+    return block.loop ? 'loop' : 'once';
+  }
+  function playModeLabel(mode) {
+    return mode === 'shuffle' ? '隨機' : (mode === 'loop' ? '循環' : '單次');
+  }
+  function isFolderBlock(block) {
+    return !!(block.is_directory || block.block_type === 'folder');
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+  }
+  function setStatus(text, isPlaying = false) {
+    document.getElementById('status-text').textContent = text;
+    document.getElementById('status-dot').style.background = isPlaying ? '#22C55E' : 'var(--text-secondary)';
+  }
+
+  // --- Theme ---
+  function getTokens() {
+    return SKINS[`${state.skinIndex}-${state.isDark ? 1 : 0}`] || SKINS['0-0'];
+  }
+  function applyTheme() {
+    const t = getTokens();
+    const s = document.documentElement.style;
+    s.setProperty('--app-bg', t.appBg);
+    s.setProperty('--surface-bg', t.surfaceBg);
+    s.setProperty('--surface-border', t.surfaceBorder);
+    s.setProperty('--control-bg', t.controlBg);
+    s.setProperty('--control-hover-bg', t.controlHoverBg);
+    s.setProperty('--control-border', t.controlBorder);
+    s.setProperty('--text-primary', t.textPrimary);
+    s.setProperty('--text-secondary', t.textSecondary);
+    s.setProperty('--accent', t.accent);
+    s.setProperty('--accent-soft', t.accentSoft);
+    s.setProperty('--track-bg', t.trackBg);
+
+    const themeBtn = document.getElementById('btn-theme-toggle');
+    themeBtn.textContent = state.isDark ? '☀️ 淺色' : '🌙 深色';
+    themeBtn.classList.toggle('checked', state.isDark);
+  }
+
+  // --- File Indexing ---
+  function registerFile(relPath, entry) {
+    if (!AUDIO_EXTS.has(getExt(relPath))) return;
+    const key = normPath(relPath);
+    state.fileMap.set(key, entry);
+    const idx = key.lastIndexOf('/');
+    if (idx > 0) {
+      const dirKey = key.slice(0, idx);
+      if (!state.dirMap.has(dirKey)) state.dirMap.set(dirKey, []);
+      state.dirMap.get(dirKey).push(entry);
+    }
+  }
+  function finalizeIndex() {
+    for (const arr of state.dirMap.values()) {
+      arr.sort((a, b) => a.relPath.localeCompare(b.relPath, 'zh-Hant', { numeric: true }));
+    }
+    const dl = document.getElementById('media-path-list');
+    dl.innerHTML = '';
+    const paths = [];
+    for (const d of state.dirMap.keys()) paths.push(d.replace(/\//g, '\\'));
+    for (const f of state.fileMap.values()) paths.push(f.relPath.replace(/\//g, '\\'));
+    paths.sort().forEach(p => {
+      const o = document.createElement('option');
+      o.value = p;
+      dl.appendChild(o);
+    });
+  }
+  async function walkDir(handle, prefix = '') {
+    for await (const [name, child] of handle.entries()) {
+      if (name.startsWith('.') || name === 'bin' || name === 'obj' || name === 'Hardware' || name === 'Middleware') continue;
+      const rel = prefix ? `${prefix}/${name}` : name;
+      if (child.kind === 'directory') await walkDir(child, rel);
+      else if (child.kind === 'file') registerFile(rel, { relPath: rel, handle: child });
+    }
+  }
+
+  // --- IndexedDB: Remember Last Directory Handle ---
+  const DB_NAME = 'AudioConsoleBentoDB';
+  const DB_STORE = 'handles';
+  const LAST_DIR_KEY = 'lastDirHandle';
+  let rememberedDirHandle = null;
+
+  function openHandleDB() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(DB_STORE)) {
+          req.result.createObjectStore(DB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveLastDirHandle(handle) {
+    try {
+      const db = await openHandleDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put(handle, LAST_DIR_KEY);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      rememberedDirHandle = handle;
+    } catch (_) {}
+  }
+
+  async function loadLastDirHandle() {
+    try {
+      const db = await openHandleDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, 'readonly');
+        const req = tx.objectStore(DB_STORE).get(LAST_DIR_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function clearLastDirHandle() {
+    rememberedDirHandle = null;
+    try {
+      const db = await openHandleDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).delete(LAST_DIR_KEY);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (_) {}
+    const resumeBtn = document.getElementById('btn-welcome-resume');
+    const openBtn = document.getElementById('btn-welcome-open');
+    resumeBtn.style.display = 'none';
+    openBtn.classList.add('primary-cta');
+    openBtn.textContent = '📂 選擇 AudioConsole 資料夾（支援自動存檔）';
+  }
+
+  async function loadFromDirHandle(handle, writeAllowed) {
+    // Verify directory is still accessible before mutating state
+    const iter = handle.entries();
+    await iter.next();
+
+    state.dirHandle = handle;
+    state.canWrite = writeAllowed;
+    state.folderName = handle.name;
+    state.fileMap.clear();
+    state.dirMap.clear();
+
+    let loadedCfg = null;
+    try {
+      const cf = await (await handle.getFileHandle('config.json')).getFile();
+      loadedCfg = JSON.parse(await cf.text());
+    } catch (_) {}
+
+    try {
+      const soundsDir = await handle.getDirectoryHandle('sounds');
+      await walkDir(soundsDir, 'sounds');
+    } catch (_) {
+      await walkDir(handle, '');
+    }
+    finalizeIndex();
+
+    if (!loadedCfg && state.fileMap.size === 0) {
+      throw new Error('Directory has no config.json or audio files');
+    }
+    onFolderLoaded(loadedCfg);
+  }
+
+  async function resumeLastDirectory() {
+    if (!rememberedDirHandle) {
+      await openDirectory();
+      return;
+    }
+    try {
+      let perm = await rememberedDirHandle.queryPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') {
+        perm = await rememberedDirHandle.requestPermission({ mode: 'readwrite' });
+      }
+      if (perm === 'granted') {
+        await loadFromDirHandle(rememberedDirHandle, true);
+        return;
+      }
+      let ro = await rememberedDirHandle.queryPermission({ mode: 'read' });
+      if (ro !== 'granted') ro = await rememberedDirHandle.requestPermission({ mode: 'read' });
+      if (ro === 'granted') {
+        await loadFromDirHandle(rememberedDirHandle, false);
+        return;
+      }
+      // Permission denied -> reset and let user pick
+      await clearLastDirHandle();
+      showToast('未授權存取上次資料夾，請重新指定資料夾');
+      await openDirectory();
+    } catch (e) {
+      console.warn('Remembered dir missing or invalid, resetting:', e);
+      await clearLastDirHandle();
+      showToast('找不到上次記憶的資料夾，已重置設定，請重新選擇');
+      await openDirectory();
+    }
+  }
+
+  async function openDirectory() {
+    if (!window.showDirectoryPicker) {
+      document.getElementById('fallback-dir-input').click();
+      return;
+    }
+    try {
+      const pickerOpts = { mode: 'readwrite' };
+      if (rememberedDirHandle) pickerOpts.startIn = rememberedDirHandle;
+      let handle;
+      try {
+        handle = await window.showDirectoryPicker(pickerOpts);
+      } catch (startInErr) {
+        // If remembered startIn handle is gone, clear it and retry default picker
+        if (startInErr && startInErr.name === 'AbortError') return;
+        await clearLastDirHandle();
+        handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      }
+      await saveLastDirHandle(handle);
+      await loadFromDirHandle(handle, true);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      console.error(e);
+      showToast('目錄權限受限，改用相容模式');
+      document.getElementById('fallback-dir-input').click();
+    }
+  }
+
+  async function initRememberedDirectory() {
+    const saved = await loadLastDirHandle();
+    if (!saved) return;
+    rememberedDirHandle = saved;
+
+    // If permission is already granted, verify & auto-load; if missing, reset immediately!
+    try {
+      const perm = await saved.queryPermission({ mode: 'readwrite' });
+      if (perm === 'granted') {
+        try {
+          await loadFromDirHandle(saved, true);
+          return;
+        } catch (missingErr) {
+          console.warn('Auto-load remembered dir failed, resetting:', missingErr);
+          await clearLastDirHandle();
+          showToast('上次記憶的資料夾已不存在，已重置設定，請重新選擇');
+          return;
+        }
+      }
+    } catch (_) {
+      await clearLastDirHandle();
+      return;
+    }
+
+    // Otherwise show prominent 1-click resume button
+    const resumeBtn = document.getElementById('btn-welcome-resume');
+    const openBtn = document.getElementById('btn-welcome-open');
+    resumeBtn.textContent = `⚡ 一鍵開啟上次資料夾（${saved.name}）`;
+    resumeBtn.style.display = 'inline-flex';
+    openBtn.classList.remove('primary-cta');
+    openBtn.textContent = '📂 選擇其他資料夾...';
+  }
+
+  async function handleFallbackFiles(files) {
+    if (!files || !files.length) return;
+    state.dirHandle = null;
+    state.canWrite = false;
+    state.fileMap.clear();
+    state.dirMap.clear();
+
+    const first = files[0].webkitRelativePath || '';
+    const root = first.includes('/') ? first.split('/')[0] : '';
+    state.folderName = root || '已載入資料夾';
+
+    let cfgFile = null;
+    for (const f of files) {
+      let rel = f.webkitRelativePath || f.name;
+      if (root && rel.startsWith(root + '/')) rel = rel.slice(root.length + 1);
+      if (rel.toLowerCase() === 'config.json') { cfgFile = f; continue; }
+      registerFile(rel, { relPath: rel, file: f });
+    }
+    finalizeIndex();
+
+    let loadedCfg = null;
+    if (cfgFile) {
+      try { loadedCfg = JSON.parse(await cfgFile.text()); } catch (_) {}
+    }
+    onFolderLoaded(loadedCfg);
+  }
+
+  function onFolderLoaded(loadedCfg) {
+    if (loadedCfg && Array.isArray(loadedCfg.blocks)) {
+      state.config = loadedCfg;
+    } else {
+      // Auto-build blocks from sounds directory if config.json wasn't present
+      const blocks = [];
+      let id = 1;
+      for (const [dirKey, entries] of state.dirMap.entries()) {
+        const s = dirKey.startsWith('sounds/') ? dirKey.slice(7) : dirKey;
+        if (s.startsWith('folder/') && entries.length) {
+          blocks.push({
+            id: id++, block_type: 'sound', name: baseNameNoExt(dirKey),
+            file_path: dirKey.replace(/\//g, '\\'), type: 'A', is_directory: true, loop: true, volume: 1.0
+          });
+        }
+      }
+      for (const [k, entry] of state.fileMap.entries()) {
+        const s = k.startsWith('sounds/') ? k.slice(7) : k;
+        if (s.startsWith('folder/')) continue;
+        const isSfx = s.includes('/sfx/');
+        blocks.push({
+          id: id++, block_type: 'sound', name: baseNameNoExt(entry.relPath),
+          file_path: entry.relPath.replace(/\//g, '\\'), type: isSfx ? 'B' : 'A',
+          is_directory: false, loop: false, volume: 1.0
+        });
+      }
+      state.config = { grid_rows: 32, grid_cols: 16, blocks };
+    }
+
+    if (!state.config.loudness_gains || typeof state.config.loudness_gains !== 'object') {
+      state.config.loudness_gains = {};
+    }
+    if (!state.config.loudness_meta || typeof state.config.loudness_meta !== 'object') {
+      state.config.loudness_meta = {};
+    }
+    // Merge backup from localStorage (helps when running in read-only fallback mode)
+    try {
+      const lsRaw = localStorage.getItem('AudioConsole_LoudnessCache_v2');
+      if (lsRaw) {
+        const ls = JSON.parse(lsRaw);
+        if (ls && ls.gains && ls.meta) {
+          for (const [k, v] of Object.entries(ls.gains)) {
+            if (typeof state.config.loudness_gains[k] !== 'number' && typeof v === 'number') {
+              state.config.loudness_gains[k] = v;
+              if (ls.meta[k]) state.config.loudness_meta[k] = ls.meta[k];
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    state.loudnessEnabled = state.config.loudness_enabled !== false;
+    updateLoudnessBtnBadge();
+
+    document.getElementById('welcome-overlay').classList.add('hidden');
+    buildBentoGrid();
+    preloadSfxBuffers();
+    setStatus('待機就緒', false);
+    showToast(`已載入 ${state.folderName}（${state.fileMap.size} 音檔）`);
+    // Auto-detect un-analyzed or modified audio files in background
+    autoSyncLoudnessInBackground();
+  }
+
+  async function saveConfig() {
+    if (!state.canWrite || !state.dirHandle) return;
+    try {
+      const fh = await state.dirHandle.getFileHandle('config.json', { create: true });
+      const w = await fh.createWritable();
+      await w.write(JSON.stringify(state.config, null, 2));
+      await w.close();
+    } catch (e) {
+      console.warn('Auto-save failed:', e);
+    }
+  }
+
+  function resolveFile(block) {
+    const k = normPath(block.file_path);
+    if (state.fileMap.has(k)) return state.fileMap.get(k);
+    if (k.startsWith('sounds/') && state.fileMap.has(k.slice(7))) return state.fileMap.get(k.slice(7));
+    return null;
+  }
+  function resolveFolder(block) {
+    const k = normPath(block.file_path);
+    if (state.dirMap.has(k)) return state.dirMap.get(k);
+    if (k.startsWith('sounds/') && state.dirMap.has(k.slice(7))) return state.dirMap.get(k.slice(7));
+    return [];
+  }
+  async function toFile(entry) {
+    return entry.file ? entry.file : (entry.handle ? await entry.handle.getFile() : null);
+  }
+
+  // --- Web Audio API Master Limiter, Loudness Balancing & Zero-Latency SFX Engine ---
+  function ensureAudioContext() {
+    if (!state.audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        state.audioCtx = new Ctx();
+        // Anti-clipping master limiter so boosted quiet tracks (+12 dB) never distort
+        const limiter = state.audioCtx.createDynamicsCompressor();
+        limiter.threshold.value = -2;
+        limiter.knee.value = 6;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.12;
+        limiter.connect(state.audioCtx.destination);
+        state.masterLimiter = limiter;
+      }
+    }
+    if (state.audioCtx && state.audioCtx.state === 'suspended') {
+      state.audioCtx.resume().catch(() => {});
+    }
+    return state.audioCtx;
+  }
+
+  function getNormGainForPath(relPath) {
+    if (!state.loudnessEnabled) return 1.0;
+    const gains = state.config.loudness_gains;
+    if (!gains) return 1.0;
+    const k = normPath(relPath);
+    if (typeof gains[k] === 'number' && isFinite(gains[k])) return gains[k];
+    if (k.startsWith('sounds/') && typeof gains[k.slice(7)] === 'number') return gains[k.slice(7)];
+    return 1.0;
+  }
+
+  function updateLoudnessBtnBadge() {
+    const btn = document.getElementById('btn-loudness');
+    if (!btn) return;
+    const count = Object.keys(state.config.loudness_gains || {}).length;
+    if (count > 0 && state.loudnessEnabled) {
+      btn.classList.add('checked');
+      btn.textContent = `⚖️ 音量平衡 (${count})`;
+    } else {
+      btn.classList.remove('checked');
+      btn.textContent = '⚖️ 音量平衡';
+    }
+  }
+
+  const LOUDNESS_ALGO_VERSION = 2;
+
+  function computeLoudnessGain(audioBuffer) {
+    const numCh = audioBuffer.numberOfChannels;
+    const len = audioBuffer.length;
+    const sr = audioBuffer.sampleRate || 44100;
+
+    // Split into ~100ms windows and measure each active window's RMS
+    // Using 70th-percentile active RMS accurately matches perceived body loudness
+    // (not fooled by quiet intros or single drum transient spikes!)
+    const winSize = Math.max(256, Math.floor(sr * 0.1));
+    const step = Math.max(1, Math.floor(winSize / 200)); // fast sampling inside each window
+    const winRmsList = [];
+
+    for (let start = 0; start < len; start += winSize) {
+      const end = Math.min(len, start + winSize);
+      let sumSq = 0;
+      let cnt = 0;
+      for (let ch = 0; ch < numCh; ch++) {
+        const data = audioBuffer.getChannelData(ch);
+        for (let i = start; i < end; i += step) {
+          const v = data[i];
+          sumSq += v * v;
+          cnt++;
+        }
+      }
+      if (cnt > 0) {
+        const wRms = Math.sqrt(sumSq / cnt);
+        if (wRms >= 0.008) winRmsList.push(wRms);
+      }
+    }
+
+    if (winRmsList.length === 0) return 1.0;
+    winRmsList.sort((a, b) => a - b);
+    const p70 = winRmsList[Math.min(winRmsList.length - 1, Math.floor(winRmsList.length * 0.70))];
+    if (p70 < 0.001) return 1.0;
+
+    const TARGET_RMS = 0.20; // Punchy live-event reference
+    let gain = TARGET_RMS / p70;
+    // Allow strong boost up to 4.0x (+12 dB) for quiet tracks and cut down to 0.25x (-12 dB) for loud tracks
+    // Master Limiter cleanly protects against brief transient peaks > 1.0
+    gain = Math.max(0.25, Math.min(4.0, gain));
+    return Math.round(gain * 1000) / 1000;
+  }
+
+  function formatGainDb(gain) {
+    if (!gain || Math.abs(gain - 1) < 0.01) return '0.0 dB';
+    const db = 20 * Math.log10(gain);
+    return `${db > 0 ? '+' : ''}${db.toFixed(1)} dB (${Math.round(gain * 100)}%)`;
+  }
+
+  function renderLoudnessModalList() {
+    const gains = state.config.loudness_gains || {};
+    const total = state.fileMap.size;
+    let done = 0;
+    const list = document.getElementById('loudness-list');
+    list.innerHTML = '';
+
+    const entries = Array.from(state.fileMap.entries()).sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant'));
+    for (const [k, entry] of entries) {
+      const g = gains[k];
+      if (typeof g === 'number') done++;
+      const div = document.createElement('div');
+      div.className = 'check-item ' + (typeof g === 'number' ? 'ok' : '');
+      div.innerHTML = `<span>${escapeHtml(baseNameNoExt(entry.relPath))}</span><span>${typeof g === 'number' ? formatGainDb(g) : '尚未分析'}</span>`;
+      list.appendChild(div);
+    }
+
+    document.getElementById('loudness-status').textContent =
+      `已分析 ${done} / ${total} 個音檔${done === total && total > 0 ? '（全部已完成平衡）' : ''}`;
+    document.getElementById('loudness-enable-toggle').checked = state.loudnessEnabled;
+  }
+
+  function saveLoudnessLocalCache() {
+    try {
+      localStorage.setItem('AudioConsole_LoudnessCache_v2', JSON.stringify({
+        gains: state.config.loudness_gains || {},
+        meta: state.config.loudness_meta || {}
+      }));
+    } catch (_) {}
+  }
+
+  async function findPendingLoudnessTargets(forceAll) {
+    if (!state.config.loudness_gains) state.config.loudness_gains = {};
+    if (!state.config.loudness_meta) state.config.loudness_meta = {};
+
+    // Clean up deleted files from cache
+    let cleaned = false;
+    for (const k of Object.keys(state.config.loudness_gains)) {
+      if (!state.fileMap.has(k)) {
+        delete state.config.loudness_gains[k];
+        delete state.config.loudness_meta[k];
+        cleaned = true;
+      }
+    }
+
+    const targets = [];
+    for (const [k, entry] of state.fileMap.entries()) {
+      const file = await toFile(entry);
+      if (!file) continue;
+      const meta = state.config.loudness_meta[k];
+      const hasGain = typeof state.config.loudness_gains[k] === 'number';
+      const isModified = !meta || meta.size !== file.size || meta.mtime !== file.lastModified || meta.v !== LOUDNESS_ALGO_VERSION;
+
+      if (forceAll || !hasGain || isModified) {
+        // Priority 0: direct cards (SFX, single/Music, folder_list) -> finish in ~2 seconds!
+        // Priority 1: large folder collections (sounds/folder/) -> analyze right after
+        const isBulkFolder = k.startsWith('sounds/folder/') || k.startsWith('folder/');
+        targets.push({ key: k, entry, file, priority: isBulkFolder ? 1 : 0, reason: !hasGain ? 'new' : 'modified' });
+      }
+    }
+    targets.sort((a, b) => a.priority - b.priority || a.key.localeCompare(b.key, 'zh-Hant'));
+    return { targets, cleaned };
+  }
+
+  async function autoSyncLoudnessInBackground() {
+    if (!state.loudnessEnabled || state.fileMap.size === 0) return;
+    const { targets, cleaned } = await findPendingLoudnessTargets(false);
+    if (targets.length === 0) {
+      if (cleaned) {
+        await saveConfig();
+        updateLoudnessBtnBadge();
+      }
+      return;
+    }
+    // Run automatically in background without blocking playback
+    runLoudnessAnalysis(false, true, targets);
+  }
+
+  async function runLoudnessAnalysis(forceAll, isAuto = false, precomputedTargets = null) {
+    if (state.isAnalyzingLoudness) return;
+    if (state.fileMap.size === 0) {
+      if (!isAuto) showToast('請先載入音控台資料夾');
+      return;
+    }
+
+    const ctx = ensureAudioContext();
+    if (!ctx) {
+      if (!isAuto) showToast('此瀏覽器不支援 Web Audio 分析');
+      return;
+    }
+
+    if (!state.config.loudness_gains) state.config.loudness_gains = {};
+    if (!state.config.loudness_meta) state.config.loudness_meta = {};
+
+    const targets = precomputedTargets || (await findPendingLoudnessTargets(forceAll)).targets;
+
+    if (targets.length === 0) {
+      if (!isAuto) {
+        showToast('所有音檔皆已是最新平衡狀態，無需重算！');
+        renderLoudnessModalList();
+      }
+      return;
+    }
+
+    state.isAnalyzingLoudness = true;
+    state.cancelLoudnessFlag = false;
+    const progWrap = document.getElementById('loudness-prog-wrap');
+    const progBar = document.getElementById('loudness-prog-bar');
+    const statusEl = document.getElementById('loudness-status');
+    const topBtn = document.getElementById('btn-loudness');
+
+    progWrap.style.display = 'block';
+    document.getElementById('btn-analyze-stop').style.display = 'inline-flex';
+    document.getElementById('btn-analyze-new').disabled = true;
+    document.getElementById('btn-analyze-all').disabled = true;
+
+    if (isAuto) {
+      showToast(`偵測到 ${targets.length} 個新/異動音檔，背景自動平衡音量中...`);
+    }
+
+    let analyzed = 0;
+    for (let i = 0; i < targets.length; i++) {
+      if (state.cancelLoudnessFlag) break;
+      const { key: k, entry, file } = targets[i];
+      const pct = Math.round(((i + 1) / targets.length) * 100);
+      progBar.style.width = `${pct}%`;
+      statusEl.textContent = `正在分析 (${i + 1} / ${targets.length})：${baseNameNoExt(entry.relPath)}...`;
+      topBtn.textContent = `⚖️ 平衡中 ${i + 1}/${targets.length}`;
+
+      try {
+        const arrBuf = await file.arrayBuffer();
+        const audioBuf = await ctx.decodeAudioData(arrBuf.slice(0));
+        const g = computeLoudnessGain(audioBuf);
+        state.config.loudness_gains[k] = g;
+        state.config.loudness_meta[k] = { size: file.size, mtime: file.lastModified, v: LOUDNESS_ALGO_VERSION };
+        analyzed++;
+        // If this exact track is currently playing, apply updated gain immediately!
+        if (state.music.relPath && normPath(state.music.relPath) === k) {
+          state.music.normGain = g;
+          applyEffectiveBgmVolume(200);
+        }
+      } catch (e) {
+        console.warn('Loudness analysis failed for', entry.relPath, e);
+        state.config.loudness_gains[k] = 1.0;
+        state.config.loudness_meta[k] = { size: file.size, mtime: file.lastModified, v: LOUDNESS_ALGO_VERSION };
+      }
+      // Periodic checkpoint save every 10 files so progress is never lost
+      if (analyzed > 0 && analyzed % 10 === 0) {
+        saveLoudnessLocalCache();
+        saveConfig();
+      }
+      // Yield to UI thread so user can still click & play smoothly during background analysis
+      await new Promise(r => setTimeout(r, 0));
+    }
+
+    state.isAnalyzingLoudness = false;
+    state.config.loudness_enabled = state.loudnessEnabled;
+    document.getElementById('btn-analyze-stop').style.display = 'none';
+    document.getElementById('btn-analyze-new').disabled = false;
+    document.getElementById('btn-analyze-all').disabled = false;
+
+    saveLoudnessLocalCache();
+    await saveConfig();
+    updateLoudnessBtnBadge();
+    renderLoudnessModalList();
+    showToast(state.cancelLoudnessFlag
+      ? `已停止，已儲存 ${analyzed} 個分析結果`
+      : `音量平衡完成！已自動更新 ${analyzed} 個音檔並存檔`);
+  }
+
+  async function preloadSfxBuffers() {
+    state.sfxBuffers.clear();
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    const sfxBlocks = (state.config.blocks || []).filter(b => b.type === 'B' && !isFolderBlock(b));
+    let loaded = 0;
+    for (const block of sfxBlocks) {
+      const entry = resolveFile(block);
+      if (!entry) continue;
+      try {
+        const file = await toFile(entry);
+        if (!file) continue;
+        const arrBuf = await file.arrayBuffer();
+        const audioBuf = await ctx.decodeAudioData(arrBuf.slice(0));
+        state.sfxBuffers.set(block.id, audioBuf);
+        loaded++;
+      } catch (e) {
+        console.warn('SFX pre-decode skipped (will fallback to HTMLAudio):', block.name, e);
+      }
+    }
+    if (loaded > 0) {
+      console.log(`Pre-decoded ${loaded}/${sfxBlocks.length} SFX buffers for zero-latency playback.`);
+    }
+  }
+
+  // --- Audio Engine (Fade In/Out, Auto-Ducking, Pause/Resume, Prev/Next, Zero-Latency SFX) ---
+  function isSfxPlaying() {
+    if (state.sfx.playing) return true;
+    return !!(state.sfx.audio && !state.sfx.audio.paused && !state.sfx.audio.ended);
+  }
+  function isMusicPlaying() {
+    return !!(state.music.audio && !state.music.audio.paused && !state.music.audio.ended);
+  }
+  function getEffectiveBgmTarget() {
+    const duck = (state.autoDucking && isSfxPlaying()) ? 0.55 : 1.0;
+    const norm = state.loudnessEnabled ? (state.music.normGain || 1.0) : 1.0;
+    return Math.max(0, Math.min(4.5, state.music.baseVol * norm * state.bgmVolume * duck));
+  }
+  function setBgmOutputGain(val) {
+    if (state.music.gainNode) {
+      state.music.gainNode.gain.value = Math.max(0, Math.min(4.5, val));
+    } else if (state.music.audio) {
+      state.music.audio.volume = Math.max(0, Math.min(1, val));
+    }
+  }
+  function getBgmOutputGain() {
+    if (state.music.gainNode) return state.music.gainNode.gain.value;
+    return state.music.audio ? state.music.audio.volume : 0;
+  }
+  function applyEffectiveBgmVolume(smoothMs = 0) {
+    const audio = state.music.audio;
+    if (!audio) return;
+    if (state.music.duckRaf) {
+      cancelAnimationFrame(state.music.duckRaf);
+      state.music.duckRaf = null;
+    }
+    const target = getEffectiveBgmTarget();
+    if (!smoothMs || smoothMs <= 0) {
+      setBgmOutputGain(target);
+      return;
+    }
+    const startVol = getBgmOutputGain();
+    if (Math.abs(target - startVol) < 0.005) {
+      setBgmOutputGain(target);
+      return;
+    }
+    const t0 = performance.now();
+    function step(now) {
+      if (state.music.audio !== audio) return;
+      const r = Math.min(1, (now - t0) / smoothMs);
+      const eased = 1 - Math.pow(1 - r, 2);
+      setBgmOutputGain(startVol + (target - startVol) * eased);
+      if (r < 1 && !audio.paused) {
+        state.music.duckRaf = requestAnimationFrame(step);
+      } else {
+        state.music.duckRaf = null;
+      }
+    }
+    state.music.duckRaf = requestAnimationFrame(step);
+  }
+
+  function stopMusicImmediate() {
+    state.music.fadeToken++;
+    if (state.music.duckRaf) {
+      cancelAnimationFrame(state.music.duckRaf);
+      state.music.duckRaf = null;
+    }
+    if (state.music.mediaSource) {
+      try { state.music.mediaSource.disconnect(); } catch (_) {}
+      state.music.mediaSource = null;
+    }
+    if (state.music.gainNode) {
+      try { state.music.gainNode.disconnect(); } catch (_) {}
+      state.music.gainNode = null;
+    }
+    if (state.music.audio) {
+      state.music.audio.onended = null;
+      state.music.audio.onerror = null;
+      state.music.audio.pause();
+      state.music.audio.removeAttribute('src');
+      state.music.audio.load();
+      state.music.audio = null;
+    }
+    if (state.music.url) {
+      URL.revokeObjectURL(state.music.url);
+      state.music.url = null;
+    }
+    state.music.blockId = null;
+    state.music.trackName = '';
+    state.music.isPaused = false;
+  }
+
+  function fadeOutMusicAsync(durationMs) {
+    return new Promise((resolve) => {
+      if (!state.music.audio || durationMs <= 0) {
+        stopMusicImmediate();
+        resolve();
+        return;
+      }
+      const token = ++state.music.fadeToken;
+      const audio = state.music.audio;
+      const startVol = getBgmOutputGain();
+      const t0 = performance.now();
+
+      function step(now) {
+        if (state.music.fadeToken !== token || state.music.audio !== audio) {
+          resolve();
+          return;
+        }
+        const r = Math.min(1, (now - t0) / durationMs);
+        setBgmOutputGain(Math.max(0, startVol * (1 - r)));
+        if (r < 1 && !audio.paused) {
+          requestAnimationFrame(step);
+        } else {
+          stopMusicImmediate();
+          resolve();
+        }
+      }
+      requestAnimationFrame(step);
+    });
+  }
+
+  function fadeInMusic(durationMs) {
+    if (!state.music.audio || durationMs <= 0) {
+      applyEffectiveBgmVolume();
+      return;
+    }
+    const token = ++state.music.fadeToken;
+    const audio = state.music.audio;
+    const t0 = performance.now();
+
+    function step(now) {
+      if (state.music.fadeToken !== token || state.music.audio !== audio) return;
+      const r = Math.min(1, (now - t0) / durationMs);
+      setBgmOutputGain(getEffectiveBgmTarget() * r);
+      if (r < 1 && !audio.paused) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function stopSfx() {
+    state.sfx.fadeToken++;
+    state.sfx.fadingOut = false;
+    if (state.sfx.fadeTimer) {
+      clearTimeout(state.sfx.fadeTimer);
+      state.sfx.fadeTimer = null;
+    }
+    if (state.sfx.source) {
+      state.sfx.source.onended = null;
+      try { state.sfx.source.stop(); } catch (_) {}
+      try { state.sfx.source.disconnect(); } catch (_) {}
+      state.sfx.source = null;
+    }
+    if (state.sfx.gainNode) {
+      try { state.sfx.gainNode.disconnect(); } catch (_) {}
+      state.sfx.gainNode = null;
+    }
+    state.sfx.playing = false;
+    state.sfx.startTime = 0;
+    state.sfx.duration = 0;
+
+    if (state.sfx.audio) {
+      state.sfx.audio.onended = null;
+      state.sfx.audio.onerror = null;
+      state.sfx.audio.pause();
+      state.sfx.audio.removeAttribute('src');
+      state.sfx.audio.load();
+      state.sfx.audio = null;
+    }
+    if (state.sfx.url) {
+      URL.revokeObjectURL(state.sfx.url);
+      state.sfx.url = null;
+    }
+    state.sfx.blockId = null;
+    state.sfx.trackName = '';
+    applyEffectiveBgmVolume(500);
+  }
+
+  function fadeOutSfx(durationMs) {
+    if (!isSfxPlaying()) return;
+    if (durationMs <= 0) {
+      stopSfx();
+      if (!isMusicPlaying()) setStatus('待機就緒', false);
+      return;
+    }
+    if (state.sfx.fadingOut) return;
+    state.sfx.fadingOut = true;
+    const token = ++state.sfx.fadeToken;
+    setStatus(`音效淡出中：${state.sfx.trackName}`, true);
+
+    // Web Audio API smooth linear ramp
+    if (state.sfx.playing && state.sfx.gainNode && state.audioCtx) {
+      const now = state.audioCtx.currentTime;
+      const g = state.sfx.gainNode.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(0.0001, now + durationMs / 1000);
+      state.sfx.fadeTimer = setTimeout(() => {
+        if (state.sfx.fadeToken !== token) return;
+        stopSfx();
+        if (!isMusicPlaying()) setStatus('待機就緒', false);
+      }, durationMs + 30);
+      return;
+    }
+
+    // HTMLAudio fallback ramp
+    if (state.sfx.audio) {
+      const audio = state.sfx.audio;
+      const startVol = audio.volume;
+      const t0 = performance.now();
+      function step(now) {
+        if (state.sfx.fadeToken !== token || state.sfx.audio !== audio) return;
+        const r = Math.min(1, (now - t0) / durationMs);
+        audio.volume = Math.max(0, startVol * (1 - r));
+        if (r < 1 && !audio.paused) {
+          requestAnimationFrame(step);
+        } else {
+          stopSfx();
+          if (!isMusicPlaying()) setStatus('待機就緒', false);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+  }
+
+  function stopAll() {
+    stopMusicImmediate();
+    stopSfx();
+    setStatus('待機就緒', false);
+    syncVisuals();
+  }
+
+  async function startMusicFile(block, entry) {
+    const file = await toFile(entry);
+    if (!file) { showToast(`找不到音檔：${block.name}`); return null; }
+
+    stopMusicImmediate();
+    const url = URL.createObjectURL(file);
+    const audio = new Audio(url);
+    const baseVol = typeof block.volume === 'number' ? block.volume : 1.0;
+    const normGain = getNormGainForPath(entry.relPath);
+    const mode = getPlayMode(block);
+    const isFolder = isFolderBlock(block);
+
+    audio.loop = !isFolder && (mode === 'loop' || mode === 'shuffle');
+
+    // Route through Web Audio GainNode + Master Limiter so quiet tracks can be boosted > 1.0x cleanly
+    const ctx = ensureAudioContext();
+    let mediaSource = null;
+    let gainNode = null;
+    if (ctx && state.masterLimiter) {
+      try {
+        mediaSource = ctx.createMediaElementSource(audio);
+        gainNode = ctx.createGain();
+        mediaSource.connect(gainNode);
+        gainNode.connect(state.masterLimiter);
+        audio.volume = 1.0;
+      } catch (e) {
+        console.warn('MediaElementSource fallback:', e);
+        mediaSource = null;
+        gainNode = null;
+      }
+    }
+
+    state.music.audio = audio;
+    state.music.url = url;
+    state.music.mediaSource = mediaSource;
+    state.music.gainNode = gainNode;
+    state.music.blockId = block.id;
+    state.music.baseVol = baseVol;
+    state.music.normGain = normGain;
+    state.music.relPath = entry.relPath;
+    state.music.trackName = baseNameNoExt(entry.relPath);
+    state.music.isPaused = false;
+
+    // If this song hasn't been analyzed yet, analyze it immediately on-the-fly & smoothly apply!
+    const normKey = normPath(entry.relPath);
+    if (state.loudnessEnabled && ctx && typeof state.config.loudness_gains?.[normKey] !== 'number') {
+      file.arrayBuffer().then(ab => ctx.decodeAudioData(ab.slice(0))).then(buf => {
+        const g = computeLoudnessGain(buf);
+        if (!state.config.loudness_gains) state.config.loudness_gains = {};
+        if (!state.config.loudness_meta) state.config.loudness_meta = {};
+        state.config.loudness_gains[normKey] = g;
+        state.config.loudness_meta[normKey] = { size: file.size, mtime: file.lastModified, v: LOUDNESS_ALGO_VERSION };
+        saveLoudnessLocalCache();
+        if (state.music.audio === audio) {
+          state.music.normGain = g;
+          applyEffectiveBgmVolume(200);
+          const dbTag = state.loudnessEnabled ? ` [${formatGainDb(g).split(' ')[0]} dB]` : '';
+          setStatus(`播放中：${state.music.trackName}${dbTag}`, true);
+        }
+      }).catch(() => {});
+    }
+
+    setBgmOutputGain(state.fadeDurationMs > 0 ? 0 : getEffectiveBgmTarget());
+
+    audio.onerror = () => {
+      showToast(`播放失敗：${state.music.trackName}`);
+      stopMusicImmediate();
+    };
+    audio.onended = () => {
+      if (state.music.audio !== audio) return;
+      if (isFolder && (mode === 'loop' || mode === 'shuffle') && state.music.folderFiles.length > 0) {
+        stepFolderTrack(1, false);
+      } else {
+        stopMusicImmediate();
+      }
+    };
+
+    try {
+      await audio.play();
+      if (state.fadeDurationMs > 0) fadeInMusic(state.fadeDurationMs);
+      const dbTag = (state.loudnessEnabled && normGain !== 1.0) ? ` [${formatGainDb(normGain).split(' ')[0]} dB]` : '';
+      setStatus(`播放中：${state.music.trackName}${dbTag}`, true);
+      return state.music.trackName;
+    } catch (e) {
+      showToast(`播放錯誤：${e.message}`);
+      stopMusicImmediate();
+      return null;
+    }
+  }
+
+  async function stepFolderTrack(delta, withFade = true) {
+    const block = state.music.folderBlock;
+    const files = state.music.folderFiles;
+    if (!block || !files.length) return null;
+
+    const mode = getPlayMode(block);
+    if (mode === 'shuffle' && files.length > 1) {
+      let n;
+      do { n = Math.floor(Math.random() * files.length); } while (n === state.music.folderIndex);
+      state.music.folderIndex = n;
+    } else {
+      state.music.folderIndex = (state.music.folderIndex + delta + files.length) % files.length;
+    }
+
+    if (withFade && state.fadeDurationMs > 0 && isMusicPlaying()) {
+      setStatus(delta > 0 ? '淡出切換下一首...' : '淡出切換上一首...', true);
+      await fadeOutMusicAsync(state.fadeDurationMs);
+    }
+    return await startMusicFile(block, files[state.music.folderIndex]);
+  }
+
+  async function triggerBlock(block) {
+    // Toggle off if already playing
+    if (state.music.blockId === block.id && (isMusicPlaying() || state.music.isPaused)) {
+      if (state.fadeDurationMs > 0 && !state.music.isPaused) {
+        setStatus(`${state.fadeDurationMs / 1000} 秒淡出中...`, true);
+        await fadeOutMusicAsync(state.fadeDurationMs);
+      } else {
+        stopMusicImmediate();
+      }
+      if (!isSfxPlaying()) setStatus('待機就緒', false);
+      return;
+    }
+    // For SFX (type B):
+    // - Long SFX (>= 3s, e.g. 熱烈掌聲 / 思考倒數): clicking again while playing smoothly fades it out!
+    // - Short SFX (< 3s, e.g. 答對了 / 答錯了): clicking again immediately replays from 0ms!
+    if (block.type === 'B' && !isFolderBlock(block)) {
+      if (state.sfx.blockId === block.id && isSfxPlaying()) {
+        const curDur = state.sfx.playing
+          ? state.sfx.duration
+          : (state.sfx.audio && isFinite(state.sfx.audio.duration) ? state.sfx.audio.duration : 0);
+        if (curDur >= 3.0) {
+          const fadeMs = state.fadeDurationMs > 0 ? Math.min(state.fadeDurationMs, 2000) : 0;
+          fadeOutSfx(fadeMs);
+          return;
+        }
+      }
+
+      const ctx = ensureAudioContext();
+      const baseVol = typeof block.volume === 'number' ? block.volume : 1.0;
+      const entryForNorm = resolveFile(block);
+      const normGain = entryForNorm ? getNormGainForPath(entryForNorm.relPath) : 1.0;
+      const buf = state.sfxBuffers.get(block.id);
+
+      if (ctx && buf) {
+        stopSfx();
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = !!block.loop;
+
+        const gain = ctx.createGain();
+        gain.gain.value = Math.max(0, Math.min(4.5, baseVol * normGain * state.sfxVolume));
+
+        src.connect(gain);
+        gain.connect(state.masterLimiter || ctx.destination);
+
+        state.sfx.source = src;
+        state.sfx.gainNode = gain;
+        state.sfx.startTime = ctx.currentTime;
+        state.sfx.duration = buf.duration || 0;
+        state.sfx.playing = true;
+        state.sfx.blockId = block.id;
+        state.sfx.baseVol = baseVol;
+        state.sfx.normGain = normGain;
+        state.sfx.trackName = block.name || 'SFX';
+
+        src.onended = () => {
+          if (state.sfx.source === src) stopSfx();
+        };
+
+        src.start(0);
+        applyEffectiveBgmVolume(200); // Smooth Auto-Ducking if enabled
+        setStatus(`播放中：${state.sfx.trackName}`, true);
+        return;
+      }
+
+      // Fallback to HTMLAudio if buffer wasn't decoded yet
+      const entry = resolveFile(block);
+      if (!entry) { showToast(`找不到檔案：${block.file_path}`); return; }
+      const file = await toFile(entry);
+      if (!file) return;
+      stopSfx();
+      const url = URL.createObjectURL(file);
+      const audio = new Audio(url);
+      audio.volume = Math.max(0, Math.min(1, baseVol * state.sfxVolume));
+      audio.loop = !!block.loop;
+
+      state.sfx.audio = audio;
+      state.sfx.url = url;
+      state.sfx.blockId = block.id;
+      state.sfx.baseVol = baseVol;
+      state.sfx.trackName = baseNameNoExt(entry.relPath);
+
+      audio.onerror = () => { showToast(`音效無法播放：${block.name}`); stopSfx(); };
+      audio.onended = () => { if (state.sfx.audio === audio) stopSfx(); };
+
+      try {
+        await audio.play();
+        applyEffectiveBgmVolume(200);
+        setStatus(`播放中：${state.sfx.trackName}`, true);
+      } catch (e) {
+        showToast(`音效播放失敗：${e.message}`);
+        stopSfx();
+      }
+      return;
+    }
+
+    if (isFolderBlock(block)) {
+      const files = resolveFolder(block);
+      if (!files.length) { showToast(`找不到合輯音檔：${block.file_path}`); return; }
+      state.music.folderBlock = block;
+      state.music.folderFiles = files;
+      state.music.folderIndex = getPlayMode(block) === 'shuffle' ? Math.floor(Math.random() * files.length) : 0;
+      await startMusicFile(block, files[state.music.folderIndex]);
+      return;
+    }
+
+    const entry = resolveFile(block);
+    if (!entry) { showToast(`找不到檔案：${block.file_path}`); return; }
+
+    state.music.folderBlock = null;
+    state.music.folderFiles = [];
+    await startMusicFile(block, entry);
+  }
+
+  function resolveBlockGroup(block) {
+    if (block.type === 'B') return { key: '0_sfx', title: '互動音效', order: 0, isFolderGroup: false };
+    if (isFolderBlock(block)) return { key: '9_folder', title: '音樂合輯', order: 9, isFolderGroup: true };
+
+    const p = (block.file_path || '').replace(/\\/g, '/');
+    const parts = p.split('/').filter(Boolean);
+    const flIdx = parts.findIndex(s => s.toLowerCase() === 'folder_list');
+    if (flIdx >= 0 && parts.length > flIdx + 2) {
+      const grpName = parts[flIdx + 1];
+      return { key: `2_fl_${grpName}`, title: grpName, order: 2, isFolderGroup: false };
+    }
+    return { key: '3_music', title: '背景音樂', order: 3, isFolderGroup: false };
+  }
+
+  // Pick a clean, uniform column count for each group (ZERO jagged rows, ZERO orphan 3+1 wraps):
+  // - Folder group: up to 3 per row (so transport capsule always has plenty of room)
+  // - Single-row group (<= 5 cards): all cards on 1 clean row, auto-equal width
+  // - Multi-row group (> 5 cards): uniform 5 columns (or 4/6 if divisible evenly) so every row aligns cleanly
+  function calcGroupColumns(count, isFolderGroup) {
+    if (isFolderGroup) return Math.min(3, Math.max(1, count));
+    if (count <= 5) return Math.max(1, count);
+    if (count === 6) return 6;
+    if (count <= 8) return 4;
+    if (count % 5 === 0) return 5;
+    if (count % 4 === 0) return 4;
+    return 5;
+  }
+
+  // --- Bento Grid Rendering (Clean Uniform Group Rows, Never Clips Titles) ---
+  let lastTotalVisualRows = 1;
+
+  function buildBentoGrid() {
+    const panel = document.getElementById('bento-panel');
+    panel.innerHTML = '';
+    panel.classList.toggle('unlocked', !state.isLocked);
+    state.cards.clear();
+    state.orderedCards = [];
+
+    const tokens = getTokens();
+    const playable = (state.config.blocks || [])
+      .filter(b => b.block_type === 'sound' || b.block_type === 'folder' || isFolderBlock(b))
+      .filter(b => {
+        const isSfx = b.type === 'B';
+        if (state.filterIndex === 1 && !isSfx) return false;
+        if (state.filterIndex === 2 && isSfx) return false;
+        return true;
+      });
+
+    // Group playable blocks cleanly (never mix different groups on the same row)
+    const groupMap = new Map();
+    for (const b of playable) {
+      const g = resolveBlockGroup(b);
+      if (!groupMap.has(g.key)) groupMap.set(g.key, { ...g, blocks: [] });
+      groupMap.get(g.key).blocks.push(b);
+    }
+
+    const groups = Array.from(groupMap.values()).sort((a, b) => {
+      if (a.order !== b.order) return a.order - b.order;
+      return a.title.localeCompare(b.title, 'zh-Hant');
+    });
+
+    let totalVisualRows = 0;
+    let idx = 0;
+
+    for (const group of groups) {
+      group.blocks.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'zh-Hant', { sensitivity: 'base' }));
+      const cols = calcGroupColumns(group.blocks.length, group.isFolderGroup);
+      const rowCount = Math.max(1, Math.ceil(group.blocks.length / cols));
+      totalVisualRows += rowCount;
+
+      const section = document.createElement('div');
+      section.className = 'group-section';
+      // Give folder rows slightly more vertical weight so title + subtitle + progress never clip
+      section.style.flex = String(group.isFolderGroup ? rowCount * 1.35 : rowCount);
+
+      const header = document.createElement('div');
+      header.className = 'group-header';
+      header.innerHTML = `<span>${escapeHtml(group.title)}</span><span class="group-count">(${group.blocks.length})</span>`;
+
+      const grid = document.createElement('div');
+      grid.className = 'group-grid';
+      grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      grid.style.gridTemplateRows = `repeat(${rowCount}, minmax(0, 1fr))`;
+
+      for (const block of group.blocks) {
+        const isSfx = block.type === 'B';
+        const isFolder = isFolderBlock(block);
+        const tone = isSfx ? tokens.sfx : (isFolder ? tokens.folder : tokens.bgm);
+
+        const card = document.createElement('div');
+        card.className = 'bento-card' + (isFolder ? ' folder-card' : '');
+        card.style.setProperty('--card-bg', tone.bg);
+        card.style.setProperty('--card-border', tone.border);
+        card.style.setProperty('--card-accent', tone.accent);
+        card.style.setProperty('--capsule-bg', state.isDark ? 'rgba(0,0,0,0.28)' : 'rgba(255,255,255,0.52)');
+
+        const hasMedia = isFolder ? resolveFolder(block).length > 0 : !!resolveFile(block);
+        if (state.fileMap.size > 0 && !hasMedia) {
+          card.classList.add('missing');
+          card.title = `找不到音檔：${block.file_path}`;
+        }
+
+        const hotkey = (block.key_binding && block.key_binding.trim())
+          ? block.key_binding.trim().toUpperCase()
+          : (idx < 8 ? `F${idx + 1}` : '');
+        const mode = getPlayMode(block);
+
+        // Single clean horizontal main row: [Dot + Title (+ Mode)] ... [Transport / Hotkey]
+        const mainRow = document.createElement('div');
+        mainRow.className = 'card-main-row';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'card-title-wrap';
+        titleWrap.innerHTML = `<span class="cat-dot"></span>`;
+
+        const title = document.createElement('div');
+        title.className = 'card-title';
+        title.textContent = block.name || '未命名';
+        title.title = block.name || '';
+        titleWrap.appendChild(title);
+
+        if (isFolder) {
+          const modeBtn = document.createElement('button');
+          modeBtn.className = 'mode-btn';
+          modeBtn.textContent = playModeLabel(mode);
+          modeBtn.title = '切換播放型態（單次 / 循環 / 隨機）';
+          modeBtn.style.background = hexToRgba(tone.accent, 0.18);
+          modeBtn.style.color = tone.accent;
+          modeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const cur = getPlayMode(block);
+            const next = cur === 'once' ? 'loop' : (cur === 'loop' ? 'shuffle' : 'once');
+            block.play_mode = next;
+            block.playback_mode = next === 'shuffle' ? 'random' : 'sequential';
+            block.loop = next !== 'once';
+            modeBtn.textContent = playModeLabel(next);
+            saveConfig();
+            syncVisuals();
+          });
+          titleWrap.appendChild(modeBtn);
+        }
+
+        const rightGroup = document.createElement('div');
+        rightGroup.className = 'card-right-group';
+
+        let pauseBtn = null;
+        if (isFolder) {
+          const capsule = document.createElement('div');
+          capsule.className = 'transport-capsule';
+          capsule.addEventListener('click', e => e.stopPropagation());
+
+          const mkBtn = (svg, titleText, handler) => {
+            const b = document.createElement('button');
+            b.className = 'transport-btn';
+            b.innerHTML = svg;
+            b.title = titleText;
+            b.addEventListener('click', (e) => { e.stopPropagation(); handler(); });
+            return b;
+          };
+
+          const prevBtn = mkBtn(ICON_PREV, '上一首（淡出切換）', async () => {
+            if (state.music.blockId === block.id) await stepFolderTrack(-1, true);
+            else await triggerBlock(block);
+          });
+          pauseBtn = mkBtn(ICON_PAUSE, '暫停 / 繼續', () => {
+            if (state.music.blockId === block.id && state.music.audio) {
+              if (state.music.isPaused) {
+                state.music.audio.play();
+                state.music.isPaused = false;
+                setStatus(`播放中：${state.music.trackName}`, true);
+              } else {
+                state.music.audio.pause();
+                state.music.isPaused = true;
+                setStatus('已暫停', false);
+              }
+              syncVisuals();
+            }
+          });
+          const stopBtn = mkBtn(ICON_STOP, '停止（套用全域淡出）', async () => {
+            if (state.music.blockId === block.id) {
+              if (state.fadeDurationMs > 0) {
+                setStatus(`${state.fadeDurationMs / 1000} 秒淡出中...`, true);
+                await fadeOutMusicAsync(state.fadeDurationMs);
+              } else {
+                stopMusicImmediate();
+              }
+              if (!isSfxPlaying()) setStatus('待機就緒', false);
+              syncVisuals();
+            }
+          });
+          const nextBtn = mkBtn(ICON_NEXT, '下一首（淡出切換）', async () => {
+            if (state.music.blockId === block.id) await stepFolderTrack(1, true);
+            else await triggerBlock(block);
+          });
+
+          capsule.append(prevBtn, pauseBtn, stopBtn, nextBtn);
+          rightGroup.appendChild(capsule);
+        }
+
+        if (hotkey) {
+          const hk = document.createElement('span');
+          hk.className = 'hotkey-badge';
+          hk.textContent = hotkey;
+          rightGroup.appendChild(hk);
+        }
+
+        mainRow.append(titleWrap, rightGroup);
+
+        const bottom = document.createElement('div');
+        bottom.className = 'card-bottom';
+        let sub = null;
+        if (isFolder) {
+          sub = document.createElement('div');
+          sub.className = 'card-sub';
+          sub.textContent = `${playModeLabel(mode)} · 待命`;
+          bottom.appendChild(sub);
+        }
+        const track = document.createElement('div');
+        track.className = 'progress-track';
+        const bar = document.createElement('div');
+        bar.className = 'progress-bar';
+        track.appendChild(bar);
+        bottom.appendChild(track);
+
+        const grip = document.createElement('div');
+        grip.className = 'resize-grip';
+        grip.textContent = '◢';
+
+        card.append(mainRow, bottom, grip);
+
+        card.addEventListener('click', () => triggerBlock(block));
+        card.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          openEditModal(block);
+        });
+
+        grid.appendChild(card);
+        state.cards.set(block.id, { card, bar, sub, pauseBtn, block, tone });
+        state.orderedCards.push(block);
+        idx++;
+      }
+
+      section.append(header, grid);
+      panel.appendChild(section);
+    }
+
+    lastTotalVisualRows = Math.max(1, totalVisualRows);
+    updateDenseMode(lastTotalVisualRows);
+    syncVisuals();
+  }
+
+  function updateDenseMode(totalRows) {
+    const panel = document.getElementById('bento-panel');
+    const rowH = panel.clientHeight / Math.max(1, totalRows);
+    // Keep spacious 1920x1080-minus-toolbar layout unless viewport is very short (< 760px)
+    panel.classList.toggle('dense', window.innerHeight < 760 || (rowH > 0 && rowH < 64));
+  }
+  window.addEventListener('resize', () => updateDenseMode(lastTotalVisualRows));
+
+  function syncVisuals() {
+    for (const [id, entry] of state.cards.entries()) {
+      let progress = 0;
+      let active = false;
+
+      if (state.music.blockId === id && state.music.audio && (!state.music.audio.paused || state.music.isPaused)) {
+        active = true;
+        const d = state.music.audio.duration;
+        if (isFinite(d) && d > 0) progress = (state.music.audio.currentTime / d) * 100;
+      } else if (state.sfx.blockId === id && isSfxPlaying()) {
+        active = true;
+        if (state.sfx.playing && state.audioCtx && state.sfx.duration > 0) {
+          const elapsed = state.audioCtx.currentTime - state.sfx.startTime;
+          progress = ((elapsed % state.sfx.duration) / state.sfx.duration) * 100;
+        } else if (state.sfx.audio) {
+          const d = state.sfx.audio.duration;
+          if (isFinite(d) && d > 0) progress = (state.sfx.audio.currentTime / d) * 100;
+        }
+      }
+
+      entry.card.classList.toggle('active', active);
+      entry.bar.style.width = `${Math.min(100, Math.max(0, progress))}%`;
+
+      if (isFolderBlock(entry.block)) {
+        const modeText = playModeLabel(getPlayMode(entry.block));
+        if (active && state.music.trackName) {
+          const icon = state.music.isPaused ? '⏸' : '▶';
+          entry.sub.textContent = `${modeText} · ${icon} ${state.music.trackName}`;
+          entry.sub.classList.add('playing-sub');
+        } else {
+          entry.sub.textContent = `${modeText} · 待命`;
+          entry.sub.classList.remove('playing-sub');
+        }
+        if (entry.pauseBtn) {
+          entry.pauseBtn.innerHTML = (active && state.music.isPaused) ? ICON_PLAY : ICON_PAUSE;
+        }
+      }
+    }
+
+    if (!isMusicPlaying() && !state.music.isPaused && !isSfxPlaying()) {
+      if (document.getElementById('status-text').textContent.startsWith('播放中：')) {
+        setStatus('待機就緒', false);
+      }
+    }
+  }
+  setInterval(syncVisuals, 80);
+
+  // --- Modals ---
+  window.closeModal = (id) => document.getElementById(id).classList.remove('open');
+
+  function openEditModal(block) {
+    state.editingBlock = block;
+    document.getElementById('edit-modal-title').textContent = `編輯卡片 — ${block.name || ''}`;
+    document.getElementById('ed-name').value = block.name || '';
+    document.getElementById('ed-path').value = block.file_path || '';
+    document.getElementById('ed-type').value = block.type === 'B' ? 'B' : 'A';
+    document.getElementById('ed-key').value = block.key_binding || '';
+    const volPct = Math.round((typeof block.volume === 'number' ? block.volume : 1.0) * 100);
+    document.getElementById('ed-vol').value = String(Math.max(20, Math.min(150, volPct)));
+    document.getElementById('ed-vol-val').textContent = `${Math.max(20, Math.min(150, volPct))}%`;
+    document.getElementById('ed-loop').checked = !!block.loop;
+    document.getElementById('modal-edit').classList.add('open');
+  }
+
+  function runAudioCheck() {
+    const list = document.getElementById('check-list');
+    list.innerHTML = '';
+    const playable = (state.config.blocks || []).filter(b => b.block_type === 'sound' || isFolderBlock(b));
+    let ok = 0, err = 0;
+
+    for (const b of playable) {
+      const div = document.createElement('div');
+      if (isFolderBlock(b)) {
+        const files = resolveFolder(b);
+        if (files.length) {
+          ok++;
+          div.className = 'check-item ok';
+          div.innerHTML = `<span>📁 ${escapeHtml(b.name)}</span><span>✅ ${files.length} 首</span>`;
+        } else {
+          err++;
+          div.className = 'check-item err';
+          div.innerHTML = `<span>📁 ${escapeHtml(b.name)}</span><span>❌ 無音檔</span>`;
+        }
+      } else {
+        if (resolveFile(b)) {
+          ok++;
+          div.className = 'check-item ok';
+          div.innerHTML = `<span>🎵 ${escapeHtml(b.name)}</span><span>✅ 正常</span>`;
+        } else {
+          err++;
+          div.className = 'check-item err';
+          div.innerHTML = `<span>🎵 ${escapeHtml(b.name)}</span><span>❌ 缺檔</span>`;
+        }
+      }
+      list.appendChild(div);
+    }
+    document.getElementById('check-summary').textContent = `共檢查 ${playable.length} 張卡片：✅ 正常 ${ok}、❌ 異常 ${err}`;
+    document.getElementById('modal-check').classList.add('open');
+  }
+
+  // --- Wire Up UI Events ---
+  document.getElementById('btn-open-dir').addEventListener('click', openDirectory);
+  document.getElementById('btn-welcome-open').addEventListener('click', openDirectory);
+  document.getElementById('btn-welcome-resume').addEventListener('click', resumeLastDirectory);
+  document.getElementById('btn-welcome-fallback').addEventListener('click', () => document.getElementById('fallback-dir-input').click());
+  document.getElementById('fallback-dir-input').addEventListener('change', e => handleFallbackFiles(e.target.files));
+
+  document.getElementById('category-filter').addEventListener('change', e => {
+    state.filterIndex = Number(e.target.value);
+    buildBentoGrid();
+  });
+  document.getElementById('skin-selector').addEventListener('change', e => {
+    state.skinIndex = Number(e.target.value);
+    applyTheme();
+    buildBentoGrid();
+  });
+  document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+    state.isDark = !state.isDark;
+    applyTheme();
+    buildBentoGrid();
+  });
+  document.getElementById('btn-lock-toggle').addEventListener('click', () => {
+    state.isLocked = !state.isLocked;
+    const btn = document.getElementById('btn-lock-toggle');
+    btn.textContent = state.isLocked ? '🔒 鎖定' : '🔓 解鎖';
+    btn.classList.toggle('checked', state.isLocked);
+    buildBentoGrid();
+  });
+  document.getElementById('fade-selector').addEventListener('change', e => {
+    state.fadeDurationMs = Number(e.target.value);
+  });
+  document.getElementById('btn-stop-all').addEventListener('click', stopAll);
+  document.getElementById('btn-check-audio').addEventListener('click', runAudioCheck);
+  document.getElementById('btn-loudness').addEventListener('click', () => {
+    renderLoudnessModalList();
+    document.getElementById('modal-loudness').classList.add('open');
+  });
+  document.getElementById('btn-analyze-new').addEventListener('click', () => runLoudnessAnalysis(false));
+  document.getElementById('btn-analyze-all').addEventListener('click', () => runLoudnessAnalysis(true));
+  document.getElementById('btn-analyze-stop').addEventListener('click', () => { state.cancelLoudnessFlag = true; });
+  document.getElementById('loudness-enable-toggle').addEventListener('change', (e) => {
+    state.loudnessEnabled = e.target.checked;
+    state.config.loudness_enabled = state.loudnessEnabled;
+    applyEffectiveBgmVolume(200);
+    updateLoudnessBtnBadge();
+    saveConfig();
+  });
+  document.getElementById('ed-vol').addEventListener('input', (e) => {
+    document.getElementById('ed-vol-val').textContent = `${e.target.value}%`;
+  });
+  document.getElementById('btn-fullscreen').addEventListener('click', () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  });
+
+  document.getElementById('mic-slider').addEventListener('input', e => {
+    state.micVolume = Number(e.target.value) / 100;
+    document.getElementById('mic-val').textContent = `${e.target.value}%`;
+  });
+  document.getElementById('sfx-slider').addEventListener('input', e => {
+    state.sfxVolume = Number(e.target.value) / 100;
+    document.getElementById('sfx-val').textContent = `${e.target.value}%`;
+    const norm = state.loudnessEnabled ? (state.sfx.normGain || 1.0) : 1.0;
+    const eff = Math.max(0, Math.min(4.5, state.sfx.baseVol * norm * state.sfxVolume));
+    if (state.sfx.gainNode) state.sfx.gainNode.gain.value = eff;
+    if (state.sfx.audio) state.sfx.audio.volume = Math.min(1, eff);
+  });
+  document.getElementById('bgm-slider').addEventListener('input', e => {
+    state.bgmVolume = Number(e.target.value) / 100;
+    document.getElementById('bgm-val').textContent = `${e.target.value}%`;
+    applyEffectiveBgmVolume();
+  });
+  document.getElementById('ducking-toggle').addEventListener('change', e => {
+    state.autoDucking = e.target.checked;
+    applyEffectiveBgmVolume(300);
+  });
+
+  document.getElementById('btn-save-edit').addEventListener('click', () => {
+    const b = state.editingBlock;
+    if (!b) return;
+    const name = document.getElementById('ed-name').value.trim();
+    if (name) b.name = name;
+    b.file_path = document.getElementById('ed-path').value.trim();
+    b.type = document.getElementById('ed-type').value;
+    b.key_binding = document.getElementById('ed-key').value.trim();
+    b.volume = Number(document.getElementById('ed-vol').value) / 100;
+    b.loop = document.getElementById('ed-loop').checked;
+    saveConfig();
+    buildBentoGrid();
+    closeModal('modal-edit');
+    showToast('已儲存卡片設定');
+  });
+
+  document.getElementById('btn-export-cfg').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state.config, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'config.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('已匯出 config.json');
+  });
+
+  // Keyboard Shortcuts:
+  // - ESC: Stop All
+  // - ArrowUp / ArrowDown: BGM Volume +5% / -5%
+  // - ArrowRight / ArrowLeft: SFX Volume +5% / -5%
+  // - Space: Pause / Resume current BGM
+  // - Custom KeyBinding & F1~F8
+  function adjustBgmVolumeBy(deltaPct) {
+    const slider = document.getElementById('bgm-slider');
+    const next = Math.max(0, Math.min(100, Math.round(state.bgmVolume * 100) + deltaPct));
+    slider.value = String(next);
+    state.bgmVolume = next / 100;
+    document.getElementById('bgm-val').textContent = `${next}%`;
+    applyEffectiveBgmVolume();
+    showToast(`音樂音量 (BGM)：${next}%`);
+  }
+
+  function adjustSfxVolumeBy(deltaPct) {
+    const slider = document.getElementById('sfx-slider');
+    const next = Math.max(0, Math.min(100, Math.round(state.sfxVolume * 100) + deltaPct));
+    slider.value = String(next);
+    state.sfxVolume = next / 100;
+    document.getElementById('sfx-val').textContent = `${next}%`;
+    const norm = state.loudnessEnabled ? (state.sfx.normGain || 1.0) : 1.0;
+    const eff = Math.max(0, Math.min(4.5, state.sfx.baseVol * norm * state.sfxVolume));
+    if (state.sfx.gainNode) state.sfx.gainNode.gain.value = eff;
+    if (state.sfx.audio) state.sfx.audio.volume = Math.min(1, eff);
+    showToast(`音效音量 (SFX)：${next}%`);
+  }
+
+  window.addEventListener('keydown', async (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      stopAll();
+      return;
+    }
+
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      adjustBgmVolumeBy(5);
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      adjustBgmVolumeBy(-5);
+      return;
+    }
+
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      adjustSfxVolumeBy(5);
+      return;
+    }
+
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      adjustSfxVolumeBy(-5);
+      return;
+    }
+
+    if (e.key === ' ' && state.music.audio) {
+      e.preventDefault();
+      if (state.music.isPaused) {
+        state.music.audio.play();
+        state.music.isPaused = false;
+        setStatus(`播放中：${state.music.trackName}`, true);
+      } else {
+        state.music.audio.pause();
+        state.music.isPaused = true;
+        setStatus('已暫停', false);
+      }
+      syncVisuals();
+      return;
+    }
+
+    const pressed = e.key.toUpperCase();
+    for (const b of state.orderedCards) {
+      if (b.key_binding && b.key_binding.trim().toUpperCase() === pressed) {
+        e.preventDefault();
+        triggerBlock(b);
+        return;
+      }
+    }
+
+    if (/^F[1-8]$/.test(pressed)) {
+      const idx = Number(pressed.slice(1)) - 1;
+      if (idx < state.orderedCards.length) {
+        e.preventDefault();
+        triggerBlock(state.orderedCards[idx]);
+      }
+    }
+  });
+
+  window.addEventListener('beforeunload', () => {
+    stopMusicImmediate();
+    stopSfx();
+  });
+
+  applyTheme();
+  initRememberedDirectory();
+})();
+</script>
+</body>
+</html>
