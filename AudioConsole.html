@@ -582,11 +582,118 @@
     z-index: 200;
   }
   #toast.show { opacity: 1; }
+
+  /* Demo Mode Top Banner (Only visible in Demo Mode) */
+  #demo-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 14px;
+    margin-bottom: 8px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-weight: 600;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  #demo-banner.show { display: flex; }
+  .demo-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .demo-mini-btn {
+    background: var(--control-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--control-border);
+    border-radius: 999px;
+    padding: 3px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .demo-mini-btn:hover { border-color: var(--accent); }
+  .demo-mini-btn.accent {
+    background: var(--accent);
+    color: #fff;
+    border-color: transparent;
+  }
+
+  /* Interactive Guided Tour Spotlight & Floating Popover */
+  .tour-highlight {
+    position: relative;
+    z-index: 65 !important;
+    outline: 3px solid var(--accent) !important;
+    outline-offset: 4px;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45), 0 0 24px rgba(80, 109, 126, 0.55) !important;
+    border-radius: 14px;
+  }
+  #tour-popover {
+    position: fixed;
+    z-index: 120;
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    background: var(--surface-bg);
+    color: var(--text-primary);
+    border: 2px solid var(--accent);
+    border-radius: 16px;
+    padding: 16px 18px;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.38);
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #tour-popover.open { display: flex; }
+  .tour-step-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.4px;
+  }
+  .tour-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    margin: 0;
+  }
+  .tour-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.55;
+    margin: 0;
+  }
+  .tour-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+  }
 </style>
 </head>
 <body>
 
 <div id="main-surface">
+  <!-- Slim Demo Mode Banner (Only shown in Demo Mode) -->
+  <div id="demo-banner">
+    <span>🎧 <strong>線上試玩模式</strong> — 內建合成示範音，直接點擊下方卡片即可體驗播放、淡出與推桿！正式活動請下載到本機放入自己的音樂。</span>
+    <div class="demo-banner-actions">
+      <button class="demo-mini-btn accent" id="btn-start-tour">✨ 快速導覽 (4 步)</button>
+      <a class="demo-mini-btn" href="./使用說明.html" target="_blank">📖 使用說明</a>
+      <a class="demo-mini-btn" href="https://github.com/maochin1022/AudioConsole-Web" target="_blank">⬇️ 下載本機版</a>
+      <button class="demo-mini-btn" id="btn-close-demo-banner" title="隱藏提示列">✕</button>
+    </div>
+  </div>
+
   <!-- Unified Top Control Bar -->
   <div id="topbar">
     <button class="pill-btn" id="btn-open-dir" title="載入包含 config.json 與 sounds 的資料夾">📂 載入資料夾</button>
@@ -796,6 +903,20 @@
 </div>
 
 <div id="toast"></div>
+
+<!-- Interactive 4-Step Guided Tour Popover -->
+<div id="tour-popover" role="dialog" aria-label="快速導覽">
+  <div class="tour-step-badge" id="tour-badge">導覽 1 / 4</div>
+  <h3 class="tour-title" id="tour-title"></h3>
+  <p class="tour-desc" id="tour-desc"></p>
+  <div class="tour-footer">
+    <button class="demo-mini-btn" id="tour-skip">略過導覽</button>
+    <div style="display:flex; gap:6px;">
+      <button class="demo-mini-btn" id="tour-prev">上一步</button>
+      <button class="demo-mini-btn accent" id="tour-next">下一步 →</button>
+    </div>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -1394,8 +1515,104 @@
 
     finalizeIndex();
     onFolderLoaded({ grid_rows: 32, grid_cols: 16, blocks, loudness_enabled: false });
-    setStatus('🎧 示範模式（內建示範音）— 正式播音請下載至本機載入音樂夾', false);
-    showToast('已進入示範模式！點擊任意卡片即可試聽互動與功能');
+    document.getElementById('demo-banner').classList.add('show');
+    setStatus('🎧 示範模式（內建示範音）— 點擊卡片即可試聽', false);
+
+    // Auto-start 4-step guided tour on first Demo visit
+    try {
+      if (!localStorage.getItem('AudioConsole_DemoTourSeen_v1')) {
+        setTimeout(() => startGuidedTour(0), 250);
+      } else {
+        showToast('已進入示範模式！隨時可點上方「✨ 快速導覽」重看教學');
+      }
+    } catch (_) {
+      setTimeout(() => startGuidedTour(0), 250);
+    }
+  }
+
+  // --- 4-Step Interactive Guided Tour ---
+  const TOUR_STEPS = [
+    {
+      getTarget: () => document.querySelector('#bento-panel .group-section:first-child'),
+      title: '① 點擊卡片瞬間播音（現在就能試點！）',
+      desc: '短音效（如「答對了」）採 Web Audio 預載零延遲，連點會立即重播；長音效（如「熱烈掌聲」≥ 3 秒）播放中再按一下會自動平滑淡出。'
+    },
+    {
+      getTarget: () => document.querySelector('#bento-panel .group-section:last-child'),
+      title: '② 活動橋段自動分組 ＆ 合輯播控',
+      desc: '系統依你的 sounds/ 子資料夾自動分列，不混排。底部「音樂合輯」卡片內建上一首、暫停、淡出停止、下一首，以及「單次 / 循環 / 隨機」切換。'
+    },
+    {
+      getTarget: () => document.getElementById('topbar'),
+      title: '③ 皮膚切換、淡入淡出與自動音量平衡',
+      desc: '上方可切換 5 套莫蘭迪／高對比皮膚與深淺模式、調整 1～5 秒淡變秒數，還能用「⚖️ 音量平衡」自動拉齊不同來源曲目的音量差異。'
+    },
+    {
+      getTarget: () => document.getElementById('bottom-bar'),
+      title: '④ 現場推桿、方向鍵與離線下載',
+      desc: '播放時可用鍵盤 ↑/↓ 調音樂音量、←/→ 調音效音量、Space 暫停、ESC 緊急停止、F1~F8 觸發前 8 張卡。正式會場請點上方「⬇️ 下載本機版」搭配自己的音樂離線使用！'
+    }
+  ];
+
+  let tourIndex = -1;
+  let tourActiveEl = null;
+
+  function clearTourHighlight() {
+    if (tourActiveEl) {
+      tourActiveEl.classList.remove('tour-highlight');
+      tourActiveEl = null;
+    }
+  }
+
+  function positionTourPopover(targetEl) {
+    const pop = document.getElementById('tour-popover');
+    const pad = 14;
+    const rect = targetEl ? targetEl.getBoundingClientRect() : { top: 120, bottom: 120, left: 200, width: 400 };
+    const popW = pop.offsetWidth || 360;
+    const popH = pop.offsetHeight || 190;
+
+    // Prefer placing below target; if not enough space, place above
+    let top = rect.bottom + pad;
+    if (top + popH > window.innerHeight - 16) {
+      top = Math.max(16, rect.top - popH - pad);
+    }
+    let left = rect.left + (rect.width / 2) - (popW / 2);
+    left = Math.max(16, Math.min(window.innerWidth - popW - 16, left));
+
+    pop.style.top = `${Math.round(top)}px`;
+    pop.style.left = `${Math.round(left)}px`;
+  }
+
+  function startGuidedTour(stepIdx = 0) {
+    clearTourHighlight();
+    if (stepIdx < 0 || stepIdx >= TOUR_STEPS.length) {
+      endGuidedTour();
+      return;
+    }
+    tourIndex = stepIdx;
+    const step = TOUR_STEPS[stepIdx];
+    const target = step.getTarget();
+    if (target) {
+      target.classList.add('tour-highlight');
+      tourActiveEl = target;
+    }
+
+    document.getElementById('tour-badge').textContent = `快速導覽 ${stepIdx + 1} / ${TOUR_STEPS.length}`;
+    document.getElementById('tour-title').textContent = step.title;
+    document.getElementById('tour-desc').textContent = step.desc;
+    document.getElementById('tour-prev').style.display = stepIdx === 0 ? 'none' : 'inline-flex';
+    document.getElementById('tour-next').textContent = stepIdx === TOUR_STEPS.length - 1 ? '開始試玩！' : '下一步 →';
+
+    const pop = document.getElementById('tour-popover');
+    pop.classList.add('open');
+    positionTourPopover(target);
+  }
+
+  function endGuidedTour() {
+    clearTourHighlight();
+    tourIndex = -1;
+    document.getElementById('tour-popover').classList.remove('open');
+    try { localStorage.setItem('AudioConsole_DemoTourSeen_v1', '1'); } catch (_) {}
   }
 
   function onFolderLoaded(loadedCfg) {
@@ -1451,6 +1668,10 @@
     state.loudnessEnabled = state.config.loudness_enabled !== false;
     updateLoudnessBtnBadge();
 
+    if (!state.demoMode) {
+      document.getElementById('demo-banner').classList.remove('show');
+      endGuidedTour();
+    }
     document.getElementById('welcome-overlay').classList.add('hidden');
     buildBentoGrid();
     preloadSfxBuffers();
@@ -2593,10 +2814,20 @@
   }
 
   // --- Wire Up UI Events ---
-  document.getElementById('btn-open-dir').addEventListener('click', openDirectory);
-  document.getElementById('btn-welcome-open').addEventListener('click', openDirectory);
+  document.getElementById('btn-open-dir').addEventListener('click', () => { state.demoMode = false; openDirectory(); });
+  document.getElementById('btn-welcome-open').addEventListener('click', () => { state.demoMode = false; openDirectory(); });
   document.getElementById('btn-welcome-demo').addEventListener('click', startDemoMode);
-  document.getElementById('btn-welcome-resume').addEventListener('click', resumeLastDirectory);
+  document.getElementById('btn-welcome-resume').addEventListener('click', () => { state.demoMode = false; resumeLastDirectory(); });
+  document.getElementById('btn-start-tour').addEventListener('click', () => startGuidedTour(0));
+  document.getElementById('btn-close-demo-banner').addEventListener('click', () => {
+    document.getElementById('demo-banner').classList.remove('show');
+  });
+  document.getElementById('tour-skip').addEventListener('click', endGuidedTour);
+  document.getElementById('tour-prev').addEventListener('click', () => startGuidedTour(tourIndex - 1));
+  document.getElementById('tour-next').addEventListener('click', () => startGuidedTour(tourIndex + 1));
+  window.addEventListener('resize', () => {
+    if (tourIndex >= 0 && tourActiveEl) positionTourPopover(tourActiveEl);
+  });
   document.getElementById('btn-welcome-fallback').addEventListener('click', () => document.getElementById('fallback-dir-input').click());
   document.getElementById('fallback-dir-input').addEventListener('change', e => handleFallbackFiles(e.target.files));
 
