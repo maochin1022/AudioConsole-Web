@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" font-family="'Microsoft JhengHei UI', 'Segoe UI', 'PingFang TC', sans-serif">
+  <defs>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="540" rx="22" fill="#DFDCD5"/>
+  <rect x="16" y="16" width="1168" height="508" rx="18" fill="#EFECE6" stroke="#C8C3B8" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="48" y="62" font-size="23" font-weight="700" fill="#24272B">AudioConsole 音控台 — 本機前置準備與啟動流程（3 步驟）</text>
+  <rect x="48" y="76" width="540" height="28" rx="14" fill="#E9D7CE" stroke="#C69A86" stroke-width="1"/>
+  <text x="64" y="95" font-size="13" font-weight="700" fill="#9A4829">⚠️ 注意：GitHub 僅提供程式，不含音樂檔，請下載到本機並放入自己的音檔後雙擊開啟</text>
+
+  <!-- Step 1 Card -->
+  <g filter="url(#shadow)">
+    <rect x="48" y="124" width="320" height="368" rx="16" fill="#FAF9F6" stroke="#C8C3B8" stroke-width="1.5"/>
+  </g>
+  <circle cx="80" cy="158" r="16" fill="#506D7E"/>
+  <text x="80" y="163" text-anchor="middle" font-size="15" font-weight="700" fill="#FFFFFF">1</text>
+  <text x="108" y="164" font-size="17" font-weight="700" fill="#24272B">下載到本機電腦</text>
+
+  <text x="68" y="198" font-size="13" fill="#5B6068">在 GitHub 頁面點綠色按鈕：</text>
+  <rect x="68" y="212" width="280" height="44" rx="10" fill="#2DA44E"/>
+  <text x="208" y="239" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">&lt;&gt; Code  ▾  →  Download ZIP</text>
+
+  <text x="68" y="282" font-size="13" fill="#5B6068">解壓縮到任意資料夾（或隨身碟）：</text>
+  <rect x="68" y="296" width="280" height="96" rx="10" fill="#EFECE6" stroke="#D2CEC5"/>
+  <text x="84" y="322" font-size="13.5" font-weight="700" fill="#24272B">📁 AudioConsole_Web/</text>
+  <text x="104" y="348" font-size="13" fill="#3E6B84" font-weight="600">📄 AudioConsole.html（主程式）</text>
+  <text x="104" y="372" font-size="13" fill="#5B6068">📄 使用說明.html</text>
+
+  <rect x="68" y="410" width="280" height="62" rx="10" fill="#D6E0E6"/>
+  <text x="82" y="434" font-size="12.5" font-weight="700" fill="#24272B">✅ 免安裝、無 .exe</text>
+  <text x="82" y="456" font-size="12" fill="#3E5463">不會被公司 CrowdStrike / 防毒刪除</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <path d="M376 308 L412 308" stroke="#506D7E" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="410,300 424,308 410,316" fill="#506D7E"/>
+
+  <!-- Step 2 Card -->
+  <g filter="url(#shadow)">
+    <rect x="430" y="124" width="370" height="368" rx="16" fill="#FAF9F6" stroke="#C8C3B8" stroke-width="1.5"/>
+  </g>
+  <circle cx="462" cy="158" r="16" fill="#506D7E"/>
+  <text x="462" y="163" text-anchor="middle" font-size="15" font-weight="700" fill="#FFFFFF">2</text>
+  <text x="490" y="164" font-size="17" font-weight="700" fill="#24272B">建立 sounds 資料夾並放音樂</text>
+
+  <text x="450" y="198" font-size="13" fill="#5B6068">在同一個資料夾內新增 sounds，依用途分類放入：</text>
+
+  <!-- Folder Tree Visual -->
+  <rect x="450" y="212" width="330" height="260" rx="12" fill="#EFECE6" stroke="#D2CEC5"/>
+  <text x="466" y="238" font-size="13.5" font-weight="700" fill="#24272B">📁 sounds/</text>
+
+  <!-- SFX -->
+  <rect x="478" y="248" width="286" height="44" rx="8" fill="#E9D7CE" stroke="#C69A86"/>
+  <text x="490" y="267" font-size="12.5" font-weight="700" fill="#9A4829">📁 single / SFX /</text>
+  <text x="490" y="284" font-size="11.5" fill="#5B6068">互動短音效（掌聲、答對、答錯、倒數）</text>
+
+  <!-- Folder List -->
+  <rect x="478" y="300" width="286" height="54" rx="8" fill="#D4DFE5" stroke="#8FAAB9"/>
+  <text x="490" y="319" font-size="12.5" font-weight="700" fill="#2B5268">📁 folder_list / 群組名稱 /</text>
+  <text x="490" y="336" font-size="11.5" fill="#5B6068">依活動橋段分組（如：上台音樂、遊戲音樂）</text>
+  <text x="490" y="349" font-size="11" fill="#5B6068">※ 每個子資料夾自動成為獨立一列</text>
+
+  <!-- Single Music -->
+  <rect x="478" y="362" width="286" height="44" rx="8" fill="#D4DFE5" stroke="#8FAAB9"/>
+  <text x="490" y="381" font-size="12.5" font-weight="700" fill="#2B5268">📁 single / Music /</text>
+  <text x="490" y="398" font-size="11.5" fill="#5B6068">一般單曲背景音樂（MP3 / WAV / MP4）</text>
+
+  <!-- Folder Collection -->
+  <rect x="478" y="414" width="286" height="46" rx="8" fill="#DFD7E3" stroke="#AE9BB8"/>
+  <text x="490" y="433" font-size="12.5" font-weight="700" fill="#5D3E6E">📁 folder / 合輯名稱 /</text>
+  <text x="490" y="450" font-size="11.5" fill="#5B6068">多首輪播合輯（入場、抽獎、祝酒、散場）</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <path d="M808 308 L844 308" stroke="#506D7E" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="842,300 856,308 842,316" fill="#506D7E"/>
+
+  <!-- Step 3 Card -->
+  <g filter="url(#shadow)">
+    <rect x="862" y="124" width="290" height="368" rx="16" fill="#FAF9F6" stroke="#C8C3B8" stroke-width="1.5"/>
+  </g>
+  <circle cx="894" cy="158" r="16" fill="#506D7E"/>
+  <text x="894" y="163" text-anchor="middle" font-size="15" font-weight="700" fill="#FFFFFF">3</text>
+  <text x="922" y="164" font-size="17" font-weight="700" fill="#24272B">本機雙擊開啟即用</text>
+
+  <text x="882" y="198" font-size="13" fill="#5B6068">用 Chrome / Edge 雙擊開啟：</text>
+  <rect x="882" y="210" width="250" height="38" rx="10" fill="#506D7E"/>
+  <text x="1007" y="234" text-anchor="middle" font-size="13.5" font-weight="700" fill="#FFFFFF">🖱️ 雙擊 AudioConsole.html</text>
+
+  <text x="882" y="274" font-size="13" fill="#5B6068">點選「選擇資料夾」指定本目錄：</text>
+
+  <!-- Mini UI Mockup -->
+  <rect x="882" y="286" width="250" height="122" rx="10" fill="#EFECE6" stroke="#C8C3B8"/>
+  <!-- Top mini bar -->
+  <rect x="892" y="294" width="52" height="12" rx="6" fill="#FAF9F6" stroke="#C8C3B8"/>
+  <rect x="950" y="294" width="44" height="12" rx="6" fill="#FAF9F6" stroke="#C8C3B8"/>
+  <rect x="1080" y="294" width="42" height="12" rx="6" fill="#C84B4B"/>
+  <!-- Mini SFX row -->
+  <rect x="892" y="314" width="54" height="20" rx="5" fill="#E9D7CE" stroke="#C69A86"/>
+  <rect x="951" y="314" width="54" height="20" rx="5" fill="#E9D7CE" stroke="#C69A86"/>
+  <rect x="1010" y="314" width="54" height="20" rx="5" fill="#E9D7CE" stroke="#C69A86"/>
+  <rect x="1069" y="314" width="53" height="20" rx="5" fill="#E9D7CE" stroke="#C69A86"/>
+  <!-- Mini BGM row -->
+  <rect x="892" y="340" width="72" height="22" rx="5" fill="#D4DFE5" stroke="#8FAAB9"/>
+  <rect x="970" y="340" width="72" height="22" rx="5" fill="#D4DFE5" stroke="#8FAAB9"/>
+  <rect x="1048" y="340" width="74" height="22" rx="5" fill="#D4DFE5" stroke="#8FAAB9"/>
+  <!-- Mini Folder row -->
+  <rect x="892" y="368" width="112" height="28" rx="6" fill="#DFD7E3" stroke="#AE9BB8"/>
+  <rect x="1010" y="368" width="112" height="28" rx="6" fill="#DFD7E3" stroke="#AE9BB8"/>
+
+  <!-- Bottom note -->
+  <rect x="882" y="420" width="250" height="52" rx="10" fill="#D6E0E6"/>
+  <text x="896" y="441" font-size="12" font-weight="700" fill="#24272B">⚡ 全程離線・自動記憶路徑</text>
+  <text x="896" y="460" font-size="11.5" fill="#3E5463">首次自動平衡響度，按 F11 全螢幕</text>
+</svg>
