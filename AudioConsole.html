@@ -1456,7 +1456,7 @@
     return new File([buf], `${name}.wav`, { type: 'audio/wav', lastModified: 1700000000000 });
   }
 
-  function startDemoMode() {
+  async function startDemoMode() {
     state.demoMode = true;
     state.dirHandle = null;
     state.canWrite = false;
@@ -1464,11 +1464,21 @@
     state.fileMap.clear();
     state.dirMap.clear();
 
+    // Try loading real Public Domain demo audio files (works on GitHub Pages / HTTP; falls back to synth on file://)
+    let realApplauseFile = null;
+    try {
+      const resp = await fetch('./demo_sounds/applause.ogg');
+      if (resp.ok) {
+        const blob = await resp.blob();
+        realApplauseFile = new File([blob], '熱烈掌聲.ogg', { type: 'audio/ogg', lastModified: 1700000000000 });
+      }
+    } catch (_) {}
+
     const demoSpecs = [
       { id: 1, name: '思考倒數', path: 'sounds/single/SFX/思考倒數.wav', type: 'B', dir: false, kind: 'sfx', dur: 3.6, freqs: [440, 440, 440, 523, 587, 659] },
       { id: 2, name: '答對了', path: 'sounds/single/SFX/答對了.wav', type: 'B', dir: false, kind: 'sfx', dur: 1.0, freqs: [523, 659, 784] },
       { id: 3, name: '答錯了', path: 'sounds/single/SFX/答錯了.wav', type: 'B', dir: false, kind: 'sfx', dur: 1.0, freqs: [330, 262] },
-      { id: 4, name: '熱烈掌聲', path: 'sounds/single/SFX/熱烈掌聲.wav', type: 'B', dir: false, kind: 'applause', dur: 5.0, freqs: [] },
+      { id: 4, name: '熱烈掌聲', path: realApplauseFile ? 'sounds/single/SFX/熱烈掌聲.ogg' : 'sounds/single/SFX/熱烈掌聲.wav', type: 'B', dir: false, kind: 'applause', dur: 5.0, freqs: [], customFile: realApplauseFile },
       { id: 5, name: '氣勢進場曲', path: 'sounds/folder_list/上台音樂/氣勢進場曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [262, 330, 392, 523] },
       { id: 6, name: '動感節奏 A', path: 'sounds/folder_list/上台音樂/動感節奏 A.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [294, 370, 440, 587] },
       { id: 7, name: '輕快上台曲', path: 'sounds/folder_list/上台音樂/輕快上台曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [330, 392, 494, 659] },
@@ -1487,7 +1497,7 @@
 
     const blocks = [];
     for (const s of demoSpecs) {
-      const f = buildDemoWavFile(s.name, s.kind, s.dur, s.freqs);
+      const f = s.customFile || buildDemoWavFile(s.name, s.kind, s.dur, s.freqs);
       registerFile(s.path, { relPath: s.path, file: f });
       blocks.push({
         id: s.id, block_type: 'sound', name: s.name,

@@ -1,0 +1,9 @@
+Demo Audio Credits & License
+============================
+
+All audio files inside demo_sounds/ are Public Domain / CC0 1.0 Universal
+and safe for free commercial use and redistribution:
+
+- applause.ogg
+  Source: https://commons.wikimedia.org/wiki/File:Applause_ii.ogg (originally from PDSounds)
+  License: Public Domain
