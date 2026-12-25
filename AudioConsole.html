@@ -1464,58 +1464,66 @@
     state.fileMap.clear();
     state.dirMap.clear();
 
-    // Try loading real Public Domain demo audio files (works on GitHub Pages / HTTP; falls back to synth on file://)
-    let realApplauseFile = null;
-    try {
-      const resp = await fetch('./demo_sounds/applause.ogg');
-      if (resp.ok) {
-        const blob = await resp.blob();
-        realApplauseFile = new File([blob], '熱烈掌聲.ogg', { type: 'audio/ogg', lastModified: 1700000000000 });
-      }
-    } catch (_) {}
-
     const demoSpecs = [
-      { id: 1, name: '思考倒數', path: 'sounds/single/SFX/思考倒數.wav', type: 'B', dir: false, kind: 'sfx', dur: 3.6, freqs: [440, 440, 440, 523, 587, 659] },
-      { id: 2, name: '答對了', path: 'sounds/single/SFX/答對了.wav', type: 'B', dir: false, kind: 'sfx', dur: 1.0, freqs: [523, 659, 784] },
-      { id: 3, name: '答錯了', path: 'sounds/single/SFX/答錯了.wav', type: 'B', dir: false, kind: 'sfx', dur: 1.0, freqs: [330, 262] },
-      { id: 4, name: '熱烈掌聲', path: realApplauseFile ? 'sounds/single/SFX/熱烈掌聲.ogg' : 'sounds/single/SFX/熱烈掌聲.wav', type: 'B', dir: false, kind: 'applause', dur: 5.0, freqs: [], customFile: realApplauseFile },
-      { id: 5, name: '氣勢進場曲', path: 'sounds/folder_list/上台音樂/氣勢進場曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [262, 330, 392, 523] },
-      { id: 6, name: '動感節奏 A', path: 'sounds/folder_list/上台音樂/動感節奏 A.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [294, 370, 440, 587] },
-      { id: 7, name: '輕快上台曲', path: 'sounds/folder_list/上台音樂/輕快上台曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [330, 392, 494, 659] },
-      { id: 8, name: '高潮剪輯版', path: 'sounds/folder_list/上台音樂/高潮剪輯版.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [349, 440, 523, 698] },
-      { id: 9, name: '邀請上台待機曲', path: 'sounds/folder_list/遊戲音樂/邀請上台待機曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [392, 494, 587, 784] },
-      { id: 10, name: '緊張選擇時刻', path: 'sounds/folder_list/遊戲音樂/緊張選擇時刻.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [220, 262, 330, 262] },
-      { id: 11, name: '趣味競賽進行曲', path: 'sounds/folder_list/遊戲音樂/趣味競賽進行曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [330, 440, 523, 659] },
-      { id: 12, name: '淘汰下台歡送曲', path: 'sounds/folder_list/遊戲音樂/淘汰下台歡送曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [392, 349, 330, 262] },
-      { id: 13, name: '年度大獎頒獎曲', path: 'sounds/folder_list/頒獎音樂/年度大獎頒獎曲.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [262, 330, 392, 523, 659] },
-      { id: 14, name: '頒獎進行曲 1', path: 'sounds/folder_list/頒獎音樂/頒獎進行曲 1.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [294, 370, 440, 587] },
-      { id: 15, name: '頒獎進行曲 2', path: 'sounds/folder_list/頒獎音樂/頒獎進行曲 2.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [349, 440, 523, 698] },
-      { id: 16, name: '尾牙開場音樂', path: 'sounds/single/Music/尾牙開場音樂.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [262, 392, 523, 659] },
-      { id: 17, name: '表演伴奏曲 A', path: 'sounds/single/Music/表演伴奏曲 A.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [247, 330, 392, 494] },
-      { id: 18, name: '表演伴奏曲 B', path: 'sounds/single/Music/表演伴奏曲 B.wav', type: 'A', dir: false, kind: 'bgm', dur: 8.0, freqs: [294, 349, 440, 587] }
+      { id: 1, name: '思考倒數', path: 'sounds/single/SFX/思考倒數.ogg', type: 'B', kind: 'sfx', dur: 3.6, freqs: [440, 440, 440, 523, 587, 659], demoUrl: './demo_sounds/countdown.ogg' },
+      { id: 2, name: '答對了', path: 'sounds/single/SFX/答對了.ogg', type: 'B', kind: 'sfx', dur: 1.0, freqs: [523, 659, 784], demoUrl: './demo_sounds/bell_correct.ogg' },
+      { id: 3, name: '震撼大鑼', path: 'sounds/single/SFX/震撼大鑼.ogg', type: 'B', kind: 'sfx', dur: 1.4, freqs: [330, 262], demoUrl: './demo_sounds/gong.ogg' },
+      { id: 4, name: '熱烈掌聲', path: 'sounds/single/SFX/熱烈掌聲.ogg', type: 'B', kind: 'applause', dur: 5.0, freqs: [], demoUrl: './demo_sounds/applause.ogg' },
+      { id: 5, name: '氣勢進場曲（拉德茨基）', path: 'sounds/folder_list/上台音樂/氣勢進場曲.ogg', type: 'A', kind: 'bgm', dur: 8.0, freqs: [262, 330, 392, 523], demoUrl: './demo_sounds/radetzky.ogg' },
+      { id: 6, name: '輕快上台曲（Entertainer）', path: 'sounds/folder_list/上台音樂/輕快上台曲.ogg', type: 'A', kind: 'bgm', dur: 8.0, freqs: [330, 392, 494, 659], demoUrl: './demo_sounds/entertainer.ogg' },
+      { id: 7, name: '動感節奏（示範合成）', path: 'sounds/folder_list/上台音樂/動感節奏.wav', type: 'A', kind: 'bgm', dur: 8.0, freqs: [294, 370, 440, 587] },
+      { id: 8, name: '歡呼喝采上台', path: 'sounds/folder_list/上台音樂/歡呼喝采上台.ogg', type: 'A', kind: 'bgm', dur: 5.0, freqs: [349, 440, 523, 698], demoUrl: './demo_sounds/hurray.ogg' },
+      { id: 9, name: '趣味競賽進行曲', path: 'sounds/folder_list/遊戲音樂/趣味競賽進行曲.ogg', type: 'A', kind: 'bgm', dur: 8.0, freqs: [330, 440, 523, 659], demoUrl: './demo_sounds/entertainer.ogg' },
+      { id: 10, name: '緊張倒數計時', path: 'sounds/folder_list/遊戲音樂/緊張倒數計時.ogg', type: 'A', kind: 'bgm', dur: 8.0, freqs: [220, 262, 330, 262], demoUrl: './demo_sounds/countdown.ogg' },
+      { id: 11, name: '邀請上台待機曲', path: 'sounds/folder_list/遊戲音樂/邀請上台待機曲.wav', type: 'A', kind: 'bgm', dur: 8.0, freqs: [392, 494, 587, 784] },
+      { id: 12, name: '淘汰下台歡送曲', path: 'sounds/folder_list/遊戲音樂/淘汰下台歡送曲.wav', type: 'A', kind: 'bgm', dur: 8.0, freqs: [392, 349, 330, 262] },
+      { id: 13, name: '年度大獎頒獎進行曲', path: 'sounds/folder_list/頒獎音樂/年度大獎頒獎進行曲.ogg', type: 'A', kind: 'bgm', dur: 8.0, freqs: [262, 330, 392, 523, 659], demoUrl: './demo_sounds/radetzky.ogg' },
+      { id: 14, name: '全場歡呼頒獎', path: 'sounds/folder_list/頒獎音樂/全場歡呼頒獎.ogg', type: 'A', kind: 'bgm', dur: 5.0, freqs: [294, 370, 440, 587], demoUrl: './demo_sounds/hurray.ogg' },
+      { id: 15, name: '頒獎過場曲（示範合成）', path: 'sounds/folder_list/頒獎音樂/頒獎過場曲.wav', type: 'A', kind: 'bgm', dur: 8.0, freqs: [349, 440, 523, 698] },
+      { id: 16, name: '尾牙開場進行曲', path: 'sounds/single/Music/尾牙開場進行曲.ogg', type: 'A', kind: 'bgm', dur: 8.0, freqs: [262, 392, 523, 659], demoUrl: './demo_sounds/radetzky.ogg' },
+      { id: 17, name: '輕快暖場鋼琴曲', path: 'sounds/single/Music/輕快暖場鋼琴曲.ogg', type: 'A', kind: 'bgm', dur: 8.0, freqs: [247, 330, 392, 494], demoUrl: './demo_sounds/entertainer.ogg' },
+      { id: 18, name: '典禮過場音樂（合成）', path: 'sounds/single/Music/典禮過場音樂.wav', type: 'A', kind: 'bgm', dur: 8.0, freqs: [294, 349, 440, 587] }
     ];
 
     const blocks = [];
     for (const s of demoSpecs) {
-      const f = s.customFile || buildDemoWavFile(s.name, s.kind, s.dur, s.freqs);
-      registerFile(s.path, { relPath: s.path, file: f });
+      const fallback = buildDemoWavFile(s.name, s.kind, s.dur, s.freqs);
+      if (s.demoUrl) {
+        registerFile(s.path, { relPath: s.path, demoUrl: s.demoUrl, fallbackFile: fallback });
+      } else {
+        registerFile(s.path, { relPath: s.path, file: fallback });
+      }
       blocks.push({
         id: s.id, block_type: 'sound', name: s.name,
         file_path: s.path.replace(/\//g, '\\'), type: s.type, is_directory: false, loop: s.type === 'A', volume: 1.0
       });
     }
 
-    // Add 3 Demo Folder Collections
+    // Add 3 Demo Folder Collections using Public Domain tracks + synthesized variety
     const demoFolders = [
-      { id: 19, name: '入場、抽獎音樂清單', tracks: ['暖場輕音樂 01', '抽獎節奏 02', '歡樂派對 03'], freqs: [262, 330, 392, 523] },
-      { id: 20, name: '祝酒音樂', tracks: ['敬酒進行曲 01', '舉杯同歡 02'], freqs: [294, 370, 440, 587] },
-      { id: 21, name: '散場音樂', tracks: ['溫馨晚安曲 01', '明年再見 02'], freqs: [220, 277, 330, 440] }
+      { id: 19, name: '入場、抽獎音樂清單', tracks: [
+        { title: 'The Entertainer (公眾領域)', url: './demo_sounds/entertainer.ogg', freqs: [262, 330, 392, 523] },
+        { title: 'Radetzky March (公眾領域)', url: './demo_sounds/radetzky.ogg', freqs: [294, 370, 440, 587] }
+      ]},
+      { id: 20, name: '祝酒音樂', tracks: [
+        { title: '拉德茨基進行曲 (公眾領域)', url: './demo_sounds/radetzky.ogg', freqs: [294, 370, 440, 587] },
+        { title: '舉杯同歡 (示範合成)', url: null, freqs: [330, 392, 494, 659] }
+      ]},
+      { id: 21, name: '散場音樂', tracks: [
+        { title: '輕快晚安曲 (公眾領域)', url: './demo_sounds/entertainer.ogg', freqs: [220, 277, 330, 440] },
+        { title: '明年再見 (示範合成)', url: null, freqs: [262, 330, 392, 494] }
+      ]}
     ];
     for (const df of demoFolders) {
-      df.tracks.forEach((tr, ti) => {
-        const p = `sounds/folder/${df.name}/${tr}.wav`;
-        const f = buildDemoWavFile(tr, 'bgm', 7.0, df.freqs.map(x => x * (1 + ti * 0.08)));
-        registerFile(p, { relPath: p, file: f });
+      df.tracks.forEach((tr) => {
+        const ext = tr.url ? 'ogg' : 'wav';
+        const p = `sounds/folder/${df.name}/${tr.title}.${ext}`;
+        const fallback = buildDemoWavFile(tr.title, 'bgm', 7.0, tr.freqs);
+        if (tr.url) {
+          registerFile(p, { relPath: p, demoUrl: tr.url, fallbackFile: fallback });
+        } else {
+          registerFile(p, { relPath: p, file: fallback });
+        }
       });
       blocks.push({
         id: df.id, block_type: 'sound', name: df.name,
@@ -1715,8 +1723,24 @@
     if (k.startsWith('sounds/') && state.dirMap.has(k.slice(7))) return state.dirMap.get(k.slice(7));
     return [];
   }
+  const demoUrlFileCache = new Map();
   async function toFile(entry) {
-    return entry.file ? entry.file : (entry.handle ? await entry.handle.getFile() : null);
+    if (entry.file) return entry.file;
+    if (entry.demoUrl) {
+      if (demoUrlFileCache.has(entry.demoUrl)) return demoUrlFileCache.get(entry.demoUrl);
+      try {
+        const resp = await fetch(entry.demoUrl);
+        if (resp.ok) {
+          const blob = await resp.blob();
+          const f = new File([blob], baseNameNoExt(entry.relPath) + '.ogg', { type: 'audio/ogg', lastModified: 1700000000000 });
+          demoUrlFileCache.set(entry.demoUrl, f);
+          entry.file = f;
+          return f;
+        }
+      } catch (_) {}
+      return entry.fallbackFile || null;
+    }
+    return entry.handle ? await entry.handle.getFile() : null;
   }
 
   // --- Web Audio API Master Limiter, Loudness Balancing & Zero-Latency SFX Engine ---

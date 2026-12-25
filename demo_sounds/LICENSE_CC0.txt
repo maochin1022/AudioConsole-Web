@@ -1,9 +1,34 @@
 Demo Audio Credits & License
 ============================
 
-All audio files inside demo_sounds/ are Public Domain / CC0 1.0 Universal
-and safe for free commercial use and redistribution:
+All audio files inside demo_sounds/ are Public Domain or CC0 1.0 Universal
+and are legally safe for commercial use and redistribution:
 
-- applause.ogg
-  Source: https://commons.wikimedia.org/wiki/File:Applause_ii.ogg (originally from PDSounds)
-  License: Public Domain
+1. applause.ogg
+   Source: https://commons.wikimedia.org/wiki/File:Applause_ii.ogg (PDSounds)
+   License: Public Domain
+
+2. hurray.ogg
+   Source: https://commons.wikimedia.org/wiki/File:Clapping_hurray.ogg
+   License: Public Domain
+
+3. bell_correct.ogg
+   Source: https://commons.wikimedia.org/wiki/File:Sound_Effect_-_Door_Bell.ogg
+   License: Creative Commons CC0 1.0 Universal
+
+4. countdown.ogg
+   Source: https://commons.wikimedia.org/wiki/File:Clock_ticking.ogg
+   License: Public Domain
+
+5. gong.ogg
+   Source: https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant.ogg
+   License: Public Domain
+
+6. radetzky.ogg
+   Source: https://commons.wikimedia.org/wiki/File:Radetzky_March.ogg
+   Performer: United States Marine Band ("The President's Own")
+   License: Public Domain (Work of the U.S. Federal Government)
+
+7. entertainer.ogg
+   Source: https://commons.wikimedia.org/wiki/File:The_Entertainer_-_Scott_Joplin.ogg
+   License: Public Domain
