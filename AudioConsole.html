@@ -1079,7 +1079,7 @@
     audioCtx: null,
     masterLimiter: null,
     loudnessEnabled: true,
-    isAnalyzingLoudness: false,
+    activeLoudnessEpoch: -1, // Tracks which sessionEpoch is currently analyzing loudness
     cancelLoudnessFlag: false,
     sessionEpoch: 0, // Incremented on folder switch/rescan to abort stale async tasks
     demoMode: false,
@@ -1925,6 +1925,7 @@
     const k = normPath(relPath);
     if (typeof gains[k] === 'number' && isFinite(gains[k])) return gains[k];
     if (k.startsWith('sounds/') && typeof gains[k.slice(7)] === 'number') return gains[k.slice(7)];
+    if (!k.startsWith('sounds/') && typeof gains['sounds/' + k] === 'number') return gains['sounds/' + k];
     return 1.0;
   }
 
@@ -2058,10 +2059,13 @@
   }
 
   async function autoSyncLoudnessInBackground() {
-    if (!state.loudnessEnabled || state.fileMap.size === 0) return;
+    if (state.demoMode || !state.loudnessEnabled || state.fileMap.size === 0) return;
+    const myEpoch = state.sessionEpoch;
     const { targets, cleaned } = await findPendingLoudnessTargets(false);
+    if (state.sessionEpoch !== myEpoch) return;
     if (targets.length === 0) {
       if (cleaned) {
+        saveLoudnessLocalCache();
         await saveConfig();
         updateLoudnessBtnBadge();
       }
@@ -2072,7 +2076,8 @@
   }
 
   async function runLoudnessAnalysis(forceAll, isAuto = false, precomputedTargets = null) {
-    if (state.isAnalyzingLoudness) return;
+    const myEpoch = state.sessionEpoch;
+    if (state.activeLoudnessEpoch === myEpoch) return;
     if (state.fileMap.size === 0) {
       if (!isAuto) showToast('請先載入音控台資料夾');
       return;
@@ -2088,6 +2093,7 @@
     if (!state.config.loudness_meta) state.config.loudness_meta = {};
 
     const targets = precomputedTargets || (await findPendingLoudnessTargets(forceAll)).targets;
+    if (state.sessionEpoch !== myEpoch) return;
 
     if (targets.length === 0) {
       if (!isAuto) {
@@ -2097,9 +2103,8 @@
       return;
     }
 
-    state.isAnalyzingLoudness = true;
+    state.activeLoudnessEpoch = myEpoch;
     state.cancelLoudnessFlag = false;
-    const myEpoch = state.sessionEpoch;
     const progWrap = document.getElementById('loudness-prog-wrap');
     const progBar = document.getElementById('loudness-prog-bar');
     const statusEl = document.getElementById('loudness-status');
@@ -2154,7 +2159,7 @@
 
     // Only finalize UI & save if we still belong to the active folder session
     if (state.sessionEpoch === myEpoch) {
-      state.isAnalyzingLoudness = false;
+      state.activeLoudnessEpoch = -1;
       state.config.loudness_enabled = state.loudnessEnabled;
       document.getElementById('btn-analyze-stop').style.display = 'none';
       document.getElementById('btn-analyze-new').disabled = false;
@@ -2167,8 +2172,6 @@
       showToast(state.cancelLoudnessFlag
         ? `已停止，已儲存 ${analyzed} 個分析結果`
         : `音量平衡完成！已自動更新 ${analyzed} 個音檔並存檔`);
-    } else {
-      state.isAnalyzingLoudness = false;
     }
   }
 
