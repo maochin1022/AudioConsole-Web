@@ -767,12 +767,21 @@
       </div>
     </div>
 
-    <div class="duck-wrap" title="開啟後播放短音效時會平滑壓低背景音樂至 55%，播完柔順恢復">
-      <span>自動閃避</span>
-      <label class="switch">
-        <input type="checkbox" id="ducking-toggle">
-        <span class="switch-slider"></span>
-      </label>
+    <div style="display:flex; align-items:center; gap:18px;">
+      <div class="duck-wrap" title="開啟後自動平衡各來源音檔大小聲；關閉則以原始音量播放">
+        <span>音量平準</span>
+        <label class="switch">
+          <input type="checkbox" id="loudness-bar-toggle" checked>
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+      <div class="duck-wrap" title="開啟後播放短音效時會平滑壓低背景音樂至 55%，播完柔順恢復">
+        <span>自動閃避</span>
+        <label class="switch">
+          <input type="checkbox" id="ducking-toggle">
+          <span class="switch-slider"></span>
+        </label>
+      </div>
     </div>
   </div>
 
@@ -1931,15 +1940,49 @@
 
   function updateLoudnessBtnBadge() {
     const btn = document.getElementById('btn-loudness');
+    const barToggle = document.getElementById('loudness-bar-toggle');
+    const modalToggle = document.getElementById('loudness-enable-toggle');
+    if (barToggle) barToggle.checked = state.loudnessEnabled;
+    if (modalToggle) modalToggle.checked = state.loudnessEnabled;
     if (!btn) return;
     const count = Object.keys(state.config.loudness_gains || {}).length;
-    if (count > 0 && state.loudnessEnabled) {
+    if (state.loudnessEnabled) {
       btn.classList.add('checked');
-      btn.textContent = `⚖️ 音量平衡 (${count})`;
+      btn.textContent = count > 0 ? `⚖️ 音量平衡 (${count})` : '⚖️ 音量平衡 (開)';
     } else {
       btn.classList.remove('checked');
-      btn.textContent = '⚖️ 音量平衡';
+      btn.textContent = '⚖️ 音量平衡 (關)';
     }
+  }
+
+  function setLoudnessEnabled(enabled) {
+    state.loudnessEnabled = !!enabled;
+    state.config.loudness_enabled = state.loudnessEnabled;
+
+    // Immediately apply to currently playing BGM & SFX
+    applyEffectiveBgmVolume(200);
+    const sfxNorm = state.loudnessEnabled ? (state.sfx.normGain || 1.0) : 1.0;
+    const sfxEff = Math.max(0, Math.min(4.5, state.sfx.baseVol * sfxNorm * state.sfxVolume));
+    if (state.sfx.gainNode) state.sfx.gainNode.gain.value = sfxEff;
+    if (state.sfx.audio) state.sfx.audio.volume = Math.min(1, sfxEff);
+
+    // Update status bar dB tag if music is currently playing
+    if (state.music.audio && !state.music.isPaused && state.music.trackName) {
+      const dbTag = (state.loudnessEnabled && state.music.normGain && state.music.normGain !== 1.0)
+        ? ` [${formatGainDb(state.music.normGain).split(' ')[0]} dB]`
+        : '';
+      setStatus(`播放中：${state.music.trackName}${dbTag}`, true);
+    }
+
+    if (!state.loudnessEnabled) {
+      state.cancelLoudnessFlag = true;
+    } else if (!state.demoMode) {
+      autoSyncLoudnessInBackground();
+    }
+
+    updateLoudnessBtnBadge();
+    saveConfig();
+    showToast(state.loudnessEnabled ? '音量平準：已開啟' : '音量平準：已關閉（原始音量）');
   }
 
   const LOUDNESS_ALGO_VERSION = 2;
@@ -3077,11 +3120,10 @@
   document.getElementById('btn-analyze-all').addEventListener('click', () => runLoudnessAnalysis(true));
   document.getElementById('btn-analyze-stop').addEventListener('click', () => { state.cancelLoudnessFlag = true; });
   document.getElementById('loudness-enable-toggle').addEventListener('change', (e) => {
-    state.loudnessEnabled = e.target.checked;
-    state.config.loudness_enabled = state.loudnessEnabled;
-    applyEffectiveBgmVolume(200);
-    updateLoudnessBtnBadge();
-    saveConfig();
+    setLoudnessEnabled(e.target.checked);
+  });
+  document.getElementById('loudness-bar-toggle').addEventListener('change', (e) => {
+    setLoudnessEnabled(e.target.checked);
   });
   document.getElementById('ed-vol').addEventListener('input', (e) => {
     document.getElementById('ed-vol-val').textContent = `${e.target.value}%`;
