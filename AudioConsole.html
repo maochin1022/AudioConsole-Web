@@ -1081,6 +1081,7 @@
     loudnessEnabled: true,
     isAnalyzingLoudness: false,
     cancelLoudnessFlag: false,
+    sessionEpoch: 0, // Incremented on folder switch/rescan to abort stale async tasks
     demoMode: false,
     sfxBuffers: new Map(), // block.id -> AudioBuffer (pre-decoded zero-latency)
     cards: new Map(),   // block.id -> { card, bar, sub, pauseBtn, block, tone }
@@ -1186,9 +1187,10 @@
       dl.appendChild(o);
     });
   }
+  const IGNORED_DIRS = new Set(['bin', 'obj', 'hardware', 'middleware', 'demo_sounds', 'docs', '__pycache__', 'node_modules']);
   async function walkDir(handle, prefix = '') {
     for await (const [name, child] of handle.entries()) {
-      if (name.startsWith('.') || name === 'bin' || name === 'obj' || name === 'Hardware' || name === 'Middleware') continue;
+      if (name.startsWith('.') || IGNORED_DIRS.has(name.toLowerCase())) continue;
       const rel = prefix ? `${prefix}/${name}` : name;
       if (child.kind === 'directory') await walkDir(child, rel);
       else if (child.kind === 'file') registerFile(rel, { relPath: rel, handle: child });
@@ -1260,11 +1262,23 @@
     openBtn.textContent = '📂 選擇 AudioConsole 資料夾（支援自動存檔）';
   }
 
+  function resetSessionBeforeFolderSwitch() {
+    state.sessionEpoch++;
+    state.cancelLoudnessFlag = true;
+    stopAll();
+    state.music.folderBlock = null;
+    state.music.folderFiles = [];
+    state.music.folderIndex = -1;
+    state.sfxBuffers.clear();
+  }
+
   async function loadFromDirHandle(handle, writeAllowed) {
     // Verify directory is still accessible before mutating state
     const iter = handle.entries();
     await iter.next();
 
+    resetSessionBeforeFolderSwitch();
+    state.demoMode = false;
     state.dirHandle = handle;
     state.canWrite = writeAllowed;
     state.folderName = handle.name;
@@ -1385,6 +1399,8 @@
 
   async function handleFallbackFiles(files) {
     if (!files || !files.length) return;
+    resetSessionBeforeFolderSwitch();
+    state.demoMode = false;
     state.dirHandle = null;
     state.canWrite = false;
     state.fileMap.clear();
@@ -1398,6 +1414,8 @@
     for (const f of files) {
       let rel = f.webkitRelativePath || f.name;
       if (root && rel.startsWith(root + '/')) rel = rel.slice(root.length + 1);
+      const segments = rel.split('/');
+      if (segments.some(seg => seg.startsWith('.') || IGNORED_DIRS.has(seg.toLowerCase()))) continue;
       if (rel.toLowerCase() === 'config.json') { cfgFile = f; continue; }
       registerFile(rel, { relPath: rel, file: f });
     }
@@ -1458,6 +1476,7 @@
   }
 
   async function startDemoMode() {
+    resetSessionBeforeFolderSwitch();
     state.demoMode = true;
     state.dirHandle = null;
     state.canWrite = false;
@@ -1721,7 +1740,9 @@
     }
     if (!state.dirHandle) {
       // Fallback mode cannot re-walk without re-selecting folder
-      document.getElementById('fallback-dir-input').click();
+      const inp = document.getElementById('fallback-dir-input');
+      inp.value = '';
+      inp.click();
       return;
     }
     try {
@@ -1735,6 +1756,31 @@
       }
       finalizeIndex();
       const { added, removed } = syncBlocksWithFileSystem();
+
+      // Keep active playback state consistent if files were deleted/modified during playback
+      if (state.music.blockId !== null) {
+        const stillExists = state.config.blocks.find(b => b.id === state.music.blockId);
+        if (!stillExists) {
+          stopMusicImmediate();
+          state.music.folderBlock = null;
+          state.music.folderFiles = [];
+        } else if (isFolderBlock(stillExists)) {
+          const freshFiles = resolveFolder(stillExists);
+          state.music.folderBlock = stillExists;
+          state.music.folderFiles = freshFiles;
+          if (!freshFiles.length) stopMusicImmediate();
+          else if (state.music.folderIndex >= freshFiles.length) state.music.folderIndex = 0;
+        }
+      }
+      if (state.sfx.blockId !== null) {
+        const stillSfx = state.config.blocks.find(b => b.id === state.sfx.blockId);
+        if (!stillSfx) stopSfx();
+      }
+
+      // Abort any prior background scan/preload before starting fresh ones
+      state.sessionEpoch++;
+      state.cancelLoudnessFlag = true;
+
       buildBentoGrid();
       preloadSfxBuffers();
       await saveConfig();
@@ -1773,9 +1819,10 @@
     if (!state.config.loudness_meta || typeof state.config.loudness_meta !== 'object') {
       state.config.loudness_meta = {};
     }
-    // Merge backup from localStorage (helps when running in read-only fallback mode)
+    // Merge folder-scoped backup from localStorage (prevents cross-folder gain pollution)
     try {
-      const lsRaw = localStorage.getItem('AudioConsole_LoudnessCache_v2');
+      const lsKey = `AudioConsole_LoudnessCache_v2_${state.folderName || 'default'}`;
+      const lsRaw = localStorage.getItem(lsKey);
       if (lsRaw) {
         const ls = JSON.parse(lsRaw);
         if (ls && ls.gains && ls.meta) {
@@ -1969,7 +2016,8 @@
 
   function saveLoudnessLocalCache() {
     try {
-      localStorage.setItem('AudioConsole_LoudnessCache_v2', JSON.stringify({
+      const lsKey = `AudioConsole_LoudnessCache_v2_${state.folderName || 'default'}`;
+      localStorage.setItem(lsKey, JSON.stringify({
         gains: state.config.loudness_gains || {},
         meta: state.config.loudness_meta || {}
       }));
@@ -2051,6 +2099,7 @@
 
     state.isAnalyzingLoudness = true;
     state.cancelLoudnessFlag = false;
+    const myEpoch = state.sessionEpoch;
     const progWrap = document.getElementById('loudness-prog-wrap');
     const progBar = document.getElementById('loudness-prog-bar');
     const statusEl = document.getElementById('loudness-status');
@@ -2067,7 +2116,7 @@
 
     let analyzed = 0;
     for (let i = 0; i < targets.length; i++) {
-      if (state.cancelLoudnessFlag) break;
+      if (state.cancelLoudnessFlag || state.sessionEpoch !== myEpoch) break;
       const { key: k, entry, file } = targets[i];
       const pct = Math.round(((i + 1) / targets.length) * 100);
       progBar.style.width = `${pct}%`;
@@ -2076,7 +2125,9 @@
 
       try {
         const arrBuf = await file.arrayBuffer();
+        if (state.sessionEpoch !== myEpoch) break;
         const audioBuf = await ctx.decodeAudioData(arrBuf.slice(0));
+        if (state.sessionEpoch !== myEpoch) break;
         const g = computeLoudnessGain(audioBuf);
         state.config.loudness_gains[k] = g;
         state.config.loudness_meta[k] = { size: file.size, mtime: file.lastModified, v: LOUDNESS_ALGO_VERSION };
@@ -2087,12 +2138,13 @@
           applyEffectiveBgmVolume(200);
         }
       } catch (e) {
+        if (state.sessionEpoch !== myEpoch) break;
         console.warn('Loudness analysis failed for', entry.relPath, e);
         state.config.loudness_gains[k] = 1.0;
         state.config.loudness_meta[k] = { size: file.size, mtime: file.lastModified, v: LOUDNESS_ALGO_VERSION };
       }
       // Periodic checkpoint save every 10 files so progress is never lost
-      if (analyzed > 0 && analyzed % 10 === 0) {
+      if (analyzed > 0 && analyzed % 10 === 0 && state.sessionEpoch === myEpoch) {
         saveLoudnessLocalCache();
         saveConfig();
       }
@@ -2100,22 +2152,28 @@
       await new Promise(r => setTimeout(r, 0));
     }
 
-    state.isAnalyzingLoudness = false;
-    state.config.loudness_enabled = state.loudnessEnabled;
-    document.getElementById('btn-analyze-stop').style.display = 'none';
-    document.getElementById('btn-analyze-new').disabled = false;
-    document.getElementById('btn-analyze-all').disabled = false;
+    // Only finalize UI & save if we still belong to the active folder session
+    if (state.sessionEpoch === myEpoch) {
+      state.isAnalyzingLoudness = false;
+      state.config.loudness_enabled = state.loudnessEnabled;
+      document.getElementById('btn-analyze-stop').style.display = 'none';
+      document.getElementById('btn-analyze-new').disabled = false;
+      document.getElementById('btn-analyze-all').disabled = false;
 
-    saveLoudnessLocalCache();
-    await saveConfig();
-    updateLoudnessBtnBadge();
-    renderLoudnessModalList();
-    showToast(state.cancelLoudnessFlag
-      ? `已停止，已儲存 ${analyzed} 個分析結果`
-      : `音量平衡完成！已自動更新 ${analyzed} 個音檔並存檔`);
+      saveLoudnessLocalCache();
+      await saveConfig();
+      updateLoudnessBtnBadge();
+      renderLoudnessModalList();
+      showToast(state.cancelLoudnessFlag
+        ? `已停止，已儲存 ${analyzed} 個分析結果`
+        : `音量平衡完成！已自動更新 ${analyzed} 個音檔並存檔`);
+    } else {
+      state.isAnalyzingLoudness = false;
+    }
   }
 
   async function preloadSfxBuffers() {
+    const myEpoch = state.sessionEpoch;
     state.sfxBuffers.clear();
     const ctx = ensureAudioContext();
     if (!ctx) return;
@@ -2123,20 +2181,23 @@
     const sfxBlocks = (state.config.blocks || []).filter(b => b.type === 'B' && !isFolderBlock(b));
     let loaded = 0;
     for (const block of sfxBlocks) {
+      if (state.sessionEpoch !== myEpoch) return;
       const entry = resolveFile(block);
       if (!entry) continue;
       try {
         const file = await toFile(entry);
-        if (!file) continue;
+        if (!file || state.sessionEpoch !== myEpoch) return;
         const arrBuf = await file.arrayBuffer();
+        if (state.sessionEpoch !== myEpoch) return;
         const audioBuf = await ctx.decodeAudioData(arrBuf.slice(0));
+        if (state.sessionEpoch !== myEpoch) return;
         state.sfxBuffers.set(block.id, audioBuf);
         loaded++;
       } catch (e) {
         console.warn('SFX pre-decode skipped (will fallback to HTMLAudio):', block.name, e);
       }
     }
-    if (loaded > 0) {
+    if (loaded > 0 && state.sessionEpoch === myEpoch) {
       console.log(`Pre-decoded ${loaded}/${sfxBlocks.length} SFX buffers for zero-latency playback.`);
     }
   }
@@ -2953,11 +3014,11 @@
   }
 
   // --- Wire Up UI Events ---
-  document.getElementById('btn-open-dir').addEventListener('click', () => { state.demoMode = false; openDirectory(); });
+  document.getElementById('btn-open-dir').addEventListener('click', openDirectory);
   document.getElementById('btn-rescan-dir').addEventListener('click', rescanCurrentDirectory);
-  document.getElementById('btn-welcome-open').addEventListener('click', () => { state.demoMode = false; openDirectory(); });
+  document.getElementById('btn-welcome-open').addEventListener('click', openDirectory);
   document.getElementById('btn-welcome-demo').addEventListener('click', startDemoMode);
-  document.getElementById('btn-welcome-resume').addEventListener('click', () => { state.demoMode = false; resumeLastDirectory(); });
+  document.getElementById('btn-welcome-resume').addEventListener('click', resumeLastDirectory);
   document.getElementById('btn-start-tour').addEventListener('click', () => startGuidedTour(0));
   document.getElementById('btn-close-demo-banner').addEventListener('click', () => {
     document.getElementById('demo-banner').classList.remove('show');
@@ -2968,8 +3029,16 @@
   window.addEventListener('resize', () => {
     if (tourIndex >= 0 && tourActiveEl) positionTourPopover(tourActiveEl);
   });
-  document.getElementById('btn-welcome-fallback').addEventListener('click', () => document.getElementById('fallback-dir-input').click());
-  document.getElementById('fallback-dir-input').addEventListener('change', e => handleFallbackFiles(e.target.files));
+  document.getElementById('btn-welcome-fallback').addEventListener('click', () => {
+    const inp = document.getElementById('fallback-dir-input');
+    inp.value = '';
+    inp.click();
+  });
+  document.getElementById('fallback-dir-input').addEventListener('change', e => {
+    const files = e.target.files;
+    handleFallbackFiles(files);
+    e.target.value = '';
+  });
 
   document.getElementById('category-filter').addEventListener('change', e => {
     state.filterIndex = Number(e.target.value);
@@ -3053,6 +3122,7 @@
     b.loop = document.getElementById('ed-loop').checked;
     saveConfig();
     buildBentoGrid();
+    preloadSfxBuffers();
     closeModal('modal-edit');
     showToast('已儲存卡片設定');
   });
