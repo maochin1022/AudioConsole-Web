@@ -1385,6 +1385,7 @@
           '3. 音樂合輯/     -> 裡面的每個子資料夾（如 入場音樂清單/、祝酒音樂/、散場音樂/）會變成一張\r\n' +
           '                    「多首輪播合輯卡」，內建上一首、暫停、淡出停止、下一首、循環／隨機播放。\r\n\r\n' +
           '支援格式：MP3 / WAV / OGG / M4A / MP4 / AAC / FLAC\r\n' +
+          '※ 空資料夾不會出現在畫面上，有放音檔的群組／合輯才會自動顯示！\r\n' +
           '放好檔案後，回到音控台網頁點上方「🔄 重新掃描」即可立刻載入！\r\n'
         );
         await w.close();
@@ -2908,7 +2909,7 @@
       wrap.innerHTML = `
         <div class="empty-guide-card">
           <h2>${titleMsg}</h2>
-          <p>請打開檔案總管，把你的 <code>MP3 / WAV / OGG / MP4</code> 檔案拖進對應的資料夾，完成後按下方「🔄 立即掃描」即可開始播音：</p>
+          <p>請打開檔案總管，把你的 <code>MP3 / WAV / OGG / MP4</code> 檔案拖進對應的資料夾（<strong>空資料夾不會顯示在畫面上，有放音檔才會出現</strong>），完成後按下方「🔄 立即掃描」即可開始播音：</p>
           <div class="empty-guide-grid">
             <div class="empty-guide-bucket" style="border-color: var(--accent);">
               <strong>🟠 互動短音效</strong>

@@ -45,7 +45,7 @@ AudioConsole_Web/
         ├── 祝酒音樂/
         └── 散場音樂/
 ```
-*(註：同時支援英文目錄名 `SFX/`、`Music/`、`Playlists/`，並 100% 向下相容舊版 `single/`、`folder_list/`、`folder/` 結構；支援 `MP3` / `WAV` / `OGG` / `M4A` / `MP4` / `AAC` / `FLAC`。)*
+*(註：空資料夾不會出現在畫面上，有放音檔的群組／合輯才會自動顯示；同時支援英文目錄名 `SFX/`、`Music/`、`Playlists/`，並 100% 向下相容舊版 `single/`、`folder_list/`、`folder/` 結構；支援 `MP3` / `WAV` / `OGG` / `M4A` / `MP4` / `AAC` / `FLAC`。)*
 
 ### 步驟 3：拖入音檔 → 點「🔄 重新掃描」立即開播
 1. 把你準備好的音效與音樂拖進對應的 `sounds/` 子資料夾。
