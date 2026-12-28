@@ -354,13 +354,13 @@
       </div>
     </div>
 
-    <h2>📁 音檔資料夾放置規則</h2>
+    <h2>📁 音檔資料夾放置規則（首次開啟自動建立）</h2>
     <div class="card">
       <ul>
-        <li><code>sounds\single\SFX\</code> — 短音效（<span class="tag sfx">互動音效</span>，支援預載零延遲與自動閃避）</li>
-        <li><code>sounds\folder_list\&lt;群組名稱&gt;\</code> — 依活動橋段分群的單曲（例如：上台音樂、遊戲音樂、頒獎音樂）</li>
-        <li><code>sounds\single\Music\</code> — 一般單曲背景音樂（<span class="tag bgm">背景音樂</span>）</li>
-        <li><code>sounds\folder\&lt;合輯名稱&gt;\</code> — 多首曲目合輯資料夾（<span class="tag folder">音樂合輯</span>，例如：入場抽獎、散場、祝酒）</li>
+        <li><code>sounds\互動音效\</code>（或 <code>SFX\</code>）— 短音效（<span class="tag sfx">互動音效</span>，支援預載零延遲與長音效再按淡出）</li>
+        <li><code>sounds\背景音樂\</code>（或 <code>Music\</code>）— 直接放的歌歸「背景音樂」；放進子資料夾（如 <code>上台音樂\</code>、<code>遊戲音樂\</code>、<code>頒獎音樂\</code>，可自由增減）自動獨立成列</li>
+        <li><code>sounds\音樂合輯\&lt;合輯名稱&gt;\</code>（或 <code>Playlists\</code>）— 多首曲目輪播合輯（<span class="tag folder">音樂合輯</span>，內建上下首與循環／隨機）</li>
+        <li><em>※ 100% 向下相容舊版 <code>single\SFX</code>、<code>single\Music</code>、<code>folder_list\</code>、<code>folder\</code> 結構，舊資料夾免搬動即可使用。</em></li>
       </ul>
     </div>
 
