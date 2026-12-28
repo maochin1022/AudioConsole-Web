@@ -1363,9 +1363,12 @@
     const bgmDir = await ensureSub(soundsDir, '背景音樂');
     await ensureSub(bgmDir, '上台音樂');
     await ensureSub(bgmDir, '遊戲音樂');
+    await ensureSub(bgmDir, '抽獎音樂');
     await ensureSub(bgmDir, '頒獎音樂');
     const colDir = await ensureSub(soundsDir, '音樂合輯');
     await ensureSub(colDir, '入場音樂清單');
+    await ensureSub(colDir, '祝酒音樂');
+    await ensureSub(colDir, '散場音樂');
 
     // Drop a quick placement readme inside sounds/ if newly initialized
     if (created) {
@@ -1376,10 +1379,11 @@
           'AudioConsole 音檔放置說明\r\n' +
           '==========================\r\n' +
           '1. 互動音效/     -> 放短音效（掌聲、答對、答錯、倒數等），零延遲預載。\r\n' +
-          '2. 背景音樂/     -> 直接放單曲；或放進子資料夾（如 上台音樂/、遊戲音樂/、頒獎音樂/），\r\n' +
-          '                    每個子資料夾都會自動成為畫面上獨立一列！可自行增減資料夾。\r\n' +
-          '3. 音樂合輯/     -> 裡面的每個子資料夾（如 入場音樂清單/）會變成一張「多首輪播合輯卡」，\r\n' +
-          '                    內建上一首、暫停、淡出停止、下一首、循環／隨機播放。\r\n\r\n' +
+          '2. 背景音樂/     -> 直接放單曲；或放進子資料夾（如 上台音樂/、遊戲音樂/、抽獎音樂/、頒獎音樂/），\r\n' +
+          '                    每個子資料夾都會自動成為畫面上獨立一列！\r\n' +
+          '                    ※ 用戶可自由新增、改名或刪除任何子資料夾（直接建在 sounds/ 下也能辨識）。\r\n' +
+          '3. 音樂合輯/     -> 裡面的每個子資料夾（如 入場音樂清單/、祝酒音樂/、散場音樂/）會變成一張\r\n' +
+          '                    「多首輪播合輯卡」，內建上一首、暫停、淡出停止、下一首、循環／隨機播放。\r\n\r\n' +
           '支援格式：MP3 / WAV / OGG / M4A / MP4 / AAC / FLAC\r\n' +
           '放好檔案後，回到音控台網頁點上方「🔄 重新掃描」即可立刻載入！\r\n'
         );
@@ -1649,7 +1653,7 @@
 
     // Add 3 Demo Folder Collections using Public Domain tracks + synthesized variety
     const demoFolders = [
-      { id: 19, name: '入場、抽獎音樂清單', tracks: [
+      { id: 19, name: '入場音樂清單', tracks: [
         { title: 'The Entertainer (公眾領域)', url: './demo_sounds/entertainer.ogg', freqs: [262, 330, 392, 523] },
         { title: 'Radetzky March (公眾領域)', url: './demo_sounds/radetzky.ogg', freqs: [294, 370, 440, 587] }
       ]},
@@ -2913,13 +2917,13 @@
             </div>
             <div class="empty-guide-bucket">
               <strong>🔵 背景音樂＆橋段分組</strong>
-              <code>sounds\\背景音樂\\上台音樂\\</code>
-              <span>直接放 <code>背景音樂\\</code> 歸單曲；放進子資料夾（如上台／遊戲／頒獎，可自由新增）就會自動分列！</span>
+              <code>sounds\\背景音樂\\抽獎音樂\\</code>
+              <span>直接放 <code>背景音樂\\</code> 歸單曲；放進子資料夾（如上台／遊戲／抽獎／頒獎，<strong>可自由新增任意目錄</strong>）就會自動分列！</span>
             </div>
             <div class="empty-guide-bucket">
               <strong>🟣 多首輪播音樂合輯</strong>
               <code>sounds\\音樂合輯\\入場音樂清單\\</code>
-              <span>在 <code>音樂合輯\\</code> 底下每建一個資料夾就變成一張合輯卡，內建上下首、暫停、循環／隨機播放。</span>
+              <span>在 <code>音樂合輯\\</code> 底下<strong>可自由新增任意合輯目錄</strong>（如入場／祝酒／散場），每個子資料夾＝一張輪播卡。</span>
             </div>
           </div>
           <div class="empty-guide-actions">
