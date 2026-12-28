@@ -697,6 +697,7 @@
   <!-- Unified Top Control Bar -->
   <div id="topbar">
     <button class="pill-btn" id="btn-open-dir" title="載入包含 config.json 與 sounds 的資料夾">📂 載入資料夾</button>
+    <button class="pill-btn" id="btn-rescan-dir" title="重新掃描資料夾，自動移除已刪除檔案並補入新增音檔">🔄 重新掃描</button>
 
     <div class="status-pill">
       <span class="status-dot" id="status-dot"></span>
@@ -1633,33 +1634,137 @@
     try { localStorage.setItem('AudioConsole_DemoTourSeen_v1', '1'); } catch (_) {}
   }
 
+  function syncBlocksWithFileSystem() {
+    if (state.demoMode) return { added: 0, removed: 0 };
+    if (!Array.isArray(state.config.blocks)) state.config.blocks = [];
+
+    let removed = 0;
+    const kept = [];
+    const existingKeys = new Set();
+
+    // 1. Remove cards whose backing file or folder no longer exists
+    for (const b of state.config.blocks) {
+      const isPlayable = b.block_type === 'sound' || b.block_type === 'folder' || isFolderBlock(b);
+      if (!isPlayable) {
+        kept.push(b);
+        continue;
+      }
+      const isFolder = isFolderBlock(b);
+      const exists = isFolder ? resolveFolder(b).length > 0 : !!resolveFile(b);
+      if (!exists) {
+        removed++;
+        continue;
+      }
+      kept.push(b);
+      const k = normPath(b.file_path);
+      existingKeys.add(k);
+      if (k.startsWith('sounds/')) existingKeys.add(k.slice(7));
+    }
+
+    // 2. Auto-add newly discovered folders (sounds/folder/*) & files
+    let maxId = kept.reduce((m, b) => Math.max(m, Number(b.id) || 0), 0);
+    let added = 0;
+
+    for (const [dirKey, entries] of state.dirMap.entries()) {
+      if (!entries.length) continue;
+      const s = dirKey.startsWith('sounds/') ? dirKey.slice(7) : dirKey;
+      const parts = s.split('/');
+      if (parts[0] === 'folder' && parts.length === 2) {
+        if (!existingKeys.has(dirKey) && !existingKeys.has(s)) {
+          const origRel = entries[0].relPath.replace(/\\/g, '/');
+          const dirRel = origRel.slice(0, origRel.lastIndexOf('/'));
+          kept.push({
+            id: ++maxId,
+            block_type: 'sound',
+            name: dirRel.split('/').pop(),
+            file_path: dirRel.replace(/\//g, '\\'),
+            type: 'A',
+            is_directory: true,
+            loop: true,
+            volume: 1.0
+          });
+          existingKeys.add(dirKey);
+          existingKeys.add(s);
+          added++;
+        }
+      }
+    }
+
+    for (const [k, entry] of state.fileMap.entries()) {
+      const s = k.startsWith('sounds/') ? k.slice(7) : k;
+      if (s.startsWith('folder/')) continue;
+      if (existingKeys.has(k) || existingKeys.has(s)) continue;
+      const isSfx = s.includes('/sfx/') || s.startsWith('sfx/');
+      kept.push({
+        id: ++maxId,
+        block_type: 'sound',
+        name: baseNameNoExt(entry.relPath),
+        file_path: entry.relPath.replace(/\//g, '\\'),
+        type: isSfx ? 'B' : 'A',
+        is_directory: false,
+        loop: false,
+        volume: 1.0
+      });
+      existingKeys.add(k);
+      existingKeys.add(s);
+      added++;
+    }
+
+    state.config.blocks = kept;
+    return { added, removed };
+  }
+
+  async function rescanCurrentDirectory() {
+    if (state.demoMode) {
+      showToast('目前為示範模式，請先載入本機資料夾');
+      return;
+    }
+    if (!state.dirHandle) {
+      // Fallback mode cannot re-walk without re-selecting folder
+      document.getElementById('fallback-dir-input').click();
+      return;
+    }
+    try {
+      state.fileMap.clear();
+      state.dirMap.clear();
+      try {
+        const soundsDir = await state.dirHandle.getDirectoryHandle('sounds');
+        await walkDir(soundsDir, 'sounds');
+      } catch (_) {
+        await walkDir(state.dirHandle, '');
+      }
+      finalizeIndex();
+      const { added, removed } = syncBlocksWithFileSystem();
+      buildBentoGrid();
+      preloadSfxBuffers();
+      await saveConfig();
+      autoSyncLoudnessInBackground();
+
+      if (added > 0 || removed > 0) {
+        const parts = [];
+        if (added > 0) parts.push(`新增 ${added} 項`);
+        if (removed > 0) parts.push(`移除 ${removed} 項已刪檔案`);
+        showToast(`重新掃描完成：${parts.join('、')}`);
+      } else {
+        showToast(`重新掃描完成（共 ${state.fileMap.size} 音檔，無異動）`);
+      }
+    } catch (e) {
+      console.error('Rescan failed:', e);
+      showToast('重新掃描失敗，請重新選擇資料夾');
+    }
+  }
+
   function onFolderLoaded(loadedCfg) {
     if (loadedCfg && Array.isArray(loadedCfg.blocks)) {
       state.config = loadedCfg;
     } else {
-      // Auto-build blocks from sounds directory if config.json wasn't present
-      const blocks = [];
-      let id = 1;
-      for (const [dirKey, entries] of state.dirMap.entries()) {
-        const s = dirKey.startsWith('sounds/') ? dirKey.slice(7) : dirKey;
-        if (s.startsWith('folder/') && entries.length) {
-          blocks.push({
-            id: id++, block_type: 'sound', name: baseNameNoExt(dirKey),
-            file_path: dirKey.replace(/\//g, '\\'), type: 'A', is_directory: true, loop: true, volume: 1.0
-          });
-        }
-      }
-      for (const [k, entry] of state.fileMap.entries()) {
-        const s = k.startsWith('sounds/') ? k.slice(7) : k;
-        if (s.startsWith('folder/')) continue;
-        const isSfx = s.includes('/sfx/');
-        blocks.push({
-          id: id++, block_type: 'sound', name: baseNameNoExt(entry.relPath),
-          file_path: entry.relPath.replace(/\//g, '\\'), type: isSfx ? 'B' : 'A',
-          is_directory: false, loop: false, volume: 1.0
-        });
-      }
-      state.config = { grid_rows: 32, grid_cols: 16, blocks };
+      state.config = { grid_rows: 32, grid_cols: 16, blocks: [] };
+    }
+
+    // Automatically remove deleted files and add newly added files on every load
+    const { added, removed } = syncBlocksWithFileSystem();
+    if ((added > 0 || removed > 0) && !state.demoMode) {
+      saveConfig();
     }
 
     if (!state.config.loudness_gains || typeof state.config.loudness_gains !== 'object') {
@@ -2849,6 +2954,7 @@
 
   // --- Wire Up UI Events ---
   document.getElementById('btn-open-dir').addEventListener('click', () => { state.demoMode = false; openDirectory(); });
+  document.getElementById('btn-rescan-dir').addEventListener('click', rescanCurrentDirectory);
   document.getElementById('btn-welcome-open').addEventListener('click', () => { state.demoMode = false; openDirectory(); });
   document.getElementById('btn-welcome-demo').addEventListener('click', startDemoMode);
   document.getElementById('btn-welcome-resume').addEventListener('click', () => { state.demoMode = false; resumeLastDirectory(); });
