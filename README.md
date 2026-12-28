@@ -20,7 +20,7 @@
 ![本機前置準備與啟動流程圖解](./docs/setup_guide.svg)
 
 ### 步驟 1：下載本專案到本機電腦
-1. 點擊本頁右上角綠色按鈕 **`<> Code`** → 選擇 **`Download ZIP`**。
+1. **[點此一鍵下載 ZIP](https://github.com/maochin1022/AudioConsole-Web/archive/refs/heads/main.zip)**（或點本頁右上角綠色按鈕 **`<> Code`** → **`Download ZIP`**）。
 2. 將 ZIP 解壓縮到你電腦的任意資料夾（或隨身碟），裡面會有 `AudioConsole.html` 與 `使用說明.html`。
 
 ### 步驟 2：雙擊開啟 `AudioConsole.html`（自動幫你建好 `sounds/` 目錄！）
